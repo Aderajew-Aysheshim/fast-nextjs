@@ -80,6 +80,7 @@ Browser clients use the automatic **HttpOnly session cookie** (\`cookieAuth\`) â
     { name: "System", description: "Health and server metadata" },
     { name: "Authentication", description: "Registration, login, sessions, and password recovery" },
     { name: "Admin", description: "Admin-only user and plan management (RBAC)" },
+    { name: "Billing", description: "Stripe subscriptions, Checkout sessions, Customer Portal, and signed webhooks" },
     { name: "Students", description: "Example CRUD module (reads public, writes require auth)" },
   ],
   paths: {
@@ -422,6 +423,75 @@ Browser clients use the automatic **HttpOnly session cookie** (\`cookieAuth\`) â
         },
       },
     },
+    "/api/billing/config": {
+      get: {
+        tags: ["Billing"],
+        summary: "Get public billing configuration",
+        responses: {
+          "200": jsonResponse(
+            "Stripe configuration status and free tier limits",
+            successEnvelope(ref("BillingConfigResponse")),
+          ),
+        },
+      },
+    },
+    "/api/billing/checkout": {
+      post: {
+        tags: ["Billing"],
+        summary: "Create a Stripe Checkout session to upgrade to Pro (requires auth)",
+        security: protectedSecurity,
+        responses: {
+          "200": jsonResponse(
+            "Checkout URL when Stripe is configured, or local test instructions when keys are unset",
+            successEnvelope(ref("CheckoutSessionResponse")),
+          ),
+          "400": errorResponse("Already on the Pro plan"),
+          "401": errorResponse("Authentication required"),
+        },
+      },
+    },
+    "/api/billing/portal": {
+      post: {
+        tags: ["Billing"],
+        summary: "Create a Stripe Customer Portal session to manage/cancel subscription",
+        security: protectedSecurity,
+        responses: {
+          "200": jsonResponse(
+            "Customer Portal URL",
+            successEnvelope(ref("BillingPortalResponse")),
+          ),
+          "400": errorResponse("No Stripe billing profile yet"),
+          "401": errorResponse("Authentication required"),
+          "503": errorResponse("Stripe not configured"),
+        },
+      },
+    },
+    "/api/billing/webhook": {
+      post: {
+        tags: ["Billing"],
+        summary: "Stripe webhook receiver (HMAC-SHA256 signature + replay protection verified)",
+        description:
+          "Raw JSON body verified against the Stripe-Signature header. Handles checkout.session.completed, customer.subscription.created/updated/deleted, and invoice.payment_failed.",
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { type: "object" } } },
+        },
+        responses: {
+          "200": jsonResponse(
+            "Event received",
+            {
+              type: "object",
+              properties: {
+                received: { type: "boolean", example: true },
+                handled: { type: "boolean", example: true },
+                detail: { type: "string" },
+              },
+            },
+          ),
+          "400": errorResponse("Invalid or expired signature"),
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
@@ -628,6 +698,32 @@ Browser clients use the automatic **HttpOnly session cookie** (\`cookieAuth\`) â
         properties: {
           field: { type: "string", example: "email" },
           message: { type: "string", example: "A valid email address is required" },
+        },
+      },
+      BillingConfigResponse: {
+        type: "object",
+        required: ["configured", "publishableKey", "proPriceLabel", "freeNoteLimit"],
+        properties: {
+          configured: { type: "boolean" },
+          publishableKey: { type: "string", nullable: true },
+          proPriceLabel: { type: "string", example: "$19/month" },
+          freeNoteLimit: { type: "integer", example: 3 },
+        },
+      },
+      CheckoutSessionResponse: {
+        type: "object",
+        required: ["url", "configured"],
+        properties: {
+          url: { type: "string", nullable: true },
+          configured: { type: "boolean" },
+          message: { type: "string" },
+        },
+      },
+      BillingPortalResponse: {
+        type: "object",
+        required: ["url"],
+        properties: {
+          url: { type: "string", example: "https://billing.stripe.com/p/session/test_123" },
         },
       },
       ApiFailure: {

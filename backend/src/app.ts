@@ -8,6 +8,7 @@ import { errorHandler, notFoundHandler } from "./middlewares/error-handler";
 import { createRateLimiter } from "./middlewares/rate-limit";
 import { requestLogger } from "./middlewares/request-logger";
 import { corsOptions, securityHeaders } from "./middlewares/security";
+import { billingRouter, billingWebhookHandler } from "./modules/billing/routes";
 import studentsRoutes from "./modules/students/students.routes";
 import { registerDocs } from "./utils/swagger";
 
@@ -56,6 +57,12 @@ app.get("/health", (_req, res) => {
 
 registerDocs(app);
 
+app.post(
+  "/api/billing/webhook",
+  express.raw({ type: "*/*", limit: "200kb" }),
+  billingWebhookHandler,
+);
+
 app.use(express.json({ limit: "100kb" }));
 
 app.use(
@@ -71,6 +78,7 @@ app.use(attachAuth);
 
 app.use("/api/auth", authRouter);
 app.use("/api/admin", adminRouter);
+app.use("/api/billing", billingRouter);
 app.use("/api/students", studentsRoutes);
 
 app.use(notFoundHandler);

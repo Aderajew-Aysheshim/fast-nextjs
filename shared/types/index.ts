@@ -21,3 +21,8 @@ export type {
   UserRole,
   UsersListResponse,
 } from "./auth";
+export type {
+  BillingConfigResponse,
+  BillingPortalResponse,
+  CheckoutSessionResponse,
+} from "./billing";

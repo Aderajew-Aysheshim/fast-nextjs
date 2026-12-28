@@ -12,6 +12,7 @@ export interface UserRow {
   role: string;
   plan: string;
   email_verified: number;
+  stripe_customer_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -62,6 +63,7 @@ export const getAuthDb = (): Database => {
       role TEXT NOT NULL DEFAULT 'user',
       plan TEXT NOT NULL DEFAULT 'free',
       email_verified INTEGER NOT NULL DEFAULT 0,
+      stripe_customer_id TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -96,7 +98,12 @@ export const getAuthDb = (): Database => {
 
   const timer = setInterval(() => {
     try {
-      cleanupExpiredRows(db);
+  ensureColumn(db, "users", "stripe_customer_id", "TEXT");
+  db.run(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_stripe_customer ON users(stripe_customer_id) WHERE stripe_customer_id IS NOT NULL",
+  );
+
+  cleanupExpiredRows(db);
     } catch {
       // Never crash the server during background maintenance.
     }
@@ -105,6 +112,13 @@ export const getAuthDb = (): Database => {
 
   dbInstance = db;
   return db;
+};
+
+const ensureColumn = (db: Database, table: string, column: string, definition: string): void => {
+  const columns = db.query(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  if (!columns.some((col) => col.name === column)) {
+    db.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
 };
 
 export const cleanupExpiredRows = (db: Database = getAuthDb()): void => {
