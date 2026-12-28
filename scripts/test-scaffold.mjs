@@ -30,18 +30,23 @@ function main() {
   try {
     console.log(`Test workspace: ${tempDir}`);
 
-    const mirrorDir = path.join(tempDir, "template-mirror.git");
-    const initMirror = spawnSync("git", ["init", "--bare", "-b", "main", mirrorDir], { encoding: "utf8" });
-    assert.equal(initMirror.status, 0, `git init --bare failed: ${initMirror.stderr}`);
+    const sourceDir = path.join(tempDir, "source-repo");
+    const initSource = spawnSync("git", ["init", "-b", "main", sourceDir], { encoding: "utf8" });
+    assert.equal(initSource.status, 0, `git init failed: ${initSource.stderr}`);
 
     const fetchHead = spawnSync(
       "git",
-      ["--git-dir", mirrorDir, "fetch", repoRoot, "HEAD:refs/heads/main"],
+      ["-C", sourceDir, "fetch", "--no-tags", "--depth=1", repoRoot, "HEAD"],
       { encoding: "utf8" },
     );
-    assert.equal(fetchHead.status, 0, `git fetch into mirror failed: ${fetchHead.stderr}`);
+    assert.equal(fetchHead.status, 0, `git fetch failed: ${fetchHead.stderr}`);
 
-    const mirrorUrl = pathToFileURL(mirrorDir).href;
+    const checkoutBranch = spawnSync("git", ["-C", sourceDir, "checkout", "-B", "main", "FETCH_HEAD"], {
+      encoding: "utf8",
+    });
+    assert.equal(checkoutBranch.status, 0, `git checkout -B main failed: ${checkoutBranch.stderr}`);
+
+    const mirrorUrl = pathToFileURL(sourceDir).href;
     const env = { ...process.env, FAST_NEXTJS_REPO_URL: mirrorUrl };
     env.GIT_CONFIG_NOSYSTEM = "1";
 
