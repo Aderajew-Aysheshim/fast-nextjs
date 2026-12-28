@@ -1,4 +1,4 @@
-# Full-Stack TypeScript Starter Kit — Backend
+# FastNextJS — Backend
 
 Express 5 API running on Bun with feature modules, Zod validation, and shared TypeScript types from `../shared`.
 

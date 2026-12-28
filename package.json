@@ -1,8 +1,21 @@
 {
-  "name": "full-stack-typescript-starter-kit",
-  "private": true,
+  "name": "fast-nextjs",
+  "private": false,
   "version": "1.0.0",
-  "description": "Bun + Express 5 backend and React 19 + TanStack Router/Query frontend with shared TypeScript types",
+  "description": "FastNextJS — Fast, production-ready full-stack TypeScript starter kit with Bun, Express 5, React 19, TanStack Router & Query, and shared types",
+  "keywords": [
+    "fullstack",
+    "typescript",
+    "bun",
+    "express",
+    "react",
+    "tanstack-router",
+    "tanstack-query",
+    "starter-kit",
+    "boilerplate"
+  ],
+  "author": "Aderajew Aysheshim <aysheshimaderajew600@gmail.com>",
+  "license": "MIT",
   "scripts": {
     "dev": "bun scripts/dev.ts",
     "dev:backend": "cd backend && bun run dev",

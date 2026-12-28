@@ -17,8 +17,8 @@ export function Layout({ children }: LayoutProps) {
           <Link to="/" className="brand">
             <span className="brand-mark">TS</span>
             <span>
-              <strong>Full-Stack TS</strong>
-              <small>Starter Kit</small>
+              <strong>FastNextJS</strong>
+              <small>Full-Stack Starter</small>
             </span>
           </Link>
 

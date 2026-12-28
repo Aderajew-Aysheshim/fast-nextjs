@@ -1,4 +1,4 @@
-# Full-Stack TypeScript Starter Kit — Frontend
+# FastNextJS — Frontend
 
 React 19 + Vite + TypeScript client using TanStack Router, TanStack Query, and shared types from `../shared`.
 

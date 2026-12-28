@@ -23,7 +23,7 @@ app.get("/", (_req, res) => {
   }> = {
     success: true,
     data: {
-      name: "Full Stack TypeScript Starter Kit API",
+      name: "FastNextJS API",
       version: "1.0.0",
       endpoints: ["/health", "/api/students"],
     },

@@ -1,29 +1,36 @@
-# Full Stack TypeScript Starter Kit
+<div align="center">
 
-![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white)
-![Bun](https://img.shields.io/badge/Bun-Runtime-000000?style=for-the-badge&logo=bun)
-![React](https://img.shields.io/badge/React-61DAFB?style=for-the-badge&logo=react&logoColor=black)
-![TanStack](https://img.shields.io/badge/TanStack-Router%20%26%20Query-FF4154?style=for-the-badge)
-![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
+# ⚡ FastNextJS
 
-A reusable, end-to-end type-safe full-stack boilerplate: **Bun + Express 5** API, **React 19 + Vite** client, **TanStack Router**, **TanStack Query**, and **shared TypeScript contracts** in `/shared`.
+**Fast, production-ready full-stack TypeScript starter kit — Bun, Express 5, React 19, TanStack Router & Query, Zod, and shared types.**
+
+[![CI](https://github.com/Aderajew-Aysheshim/fast-nextjs/actions/workflows/ci.yml/badge.svg)](https://github.com/Aderajew-Aysheshim/fast-nextjs/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?logo=typescript&logoColor=white)
+![Bun](https://img.shields.io/badge/Bun-Runtime-000000?logo=bun&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)
+
+</div>
+
+> **Why FastNextJS?** Get a batteries-included full-stack TypeScript foundation in minutes — no type duplication, no stale boilerplate UI, and clean feature modules on both sides of the stack.
 
 ---
 
-## Features
+## ✨ Features
 
 - **Bun + Express 5 backend** with modular feature architecture (`routes` -> `controller` -> `service`)
 - **Full Students CRUD API** with search, duplicate-email protection, and proper HTTP status codes
 - **Zod request validation** with field-level error responses and centralized error/404 middleware
-- **Shared TypeScript types** (`Student`, `CreateStudentInput`, `UpdateStudentInput`, `ApiResponse`, `HealthStatus`) imported directly by both frontend and backend — zero type duplication
+- **Shared TypeScript types** (`Student`, `CreateStudentInput`, `UpdateStudentInput`, `ApiResponse`, `HealthStatus`) in `shared/types/` imported directly by both frontend and backend
 - **TanStack Router** with type-safe routes, URL-synced search params, link preloading, and a custom 404 page
-- **TanStack Query** for server state, caching, optimistic-friendly cache invalidation, and background health polling
+- **TanStack Query** for server-state caching, background refetching, and automatic cache invalidation
 - **Responsive UI** with dark-mode support, dashboard metrics, live API status badge, student management, and detail/edit views
-- **Integration tests** with `bun:test` and lint/typecheck/build scripts
+- **Open-source ready**: MIT license, CI workflow, integration tests, contribution guide, issue/PR templates, and security policy
 
 ---
 
-## Architecture
+## 🧠 Architecture
 
 ```text
 Frontend (React + TanStack Router + TanStack Query)
@@ -38,10 +45,10 @@ Feature Modules (Controller -> Service -> in-memory store)
 Shared Types (/shared/types)
 ```
 
-## Project Structure
+## 📁 Project Structure
 
 ```text
-full-stack-typescript-starter-kit/
+fast-nextjs/
 ├── backend/
 │   ├── src/
 │   │   ├── modules/
@@ -78,14 +85,22 @@ full-stack-typescript-starter-kit/
 │       ├── api.ts
 │       ├── student.ts
 │       └── index.ts
+├── .github/
+│   ├── workflows/ci.yml
+│   ├── ISSUE_TEMPLATE/
+│   └── pull_request_template.md
 ├── scripts/
 │   └── dev.ts
+├── CONTRIBUTING.md
+├── CODE_OF_CONDUCT.md
+├── SECURITY.md
+├── LICENSE
 └── README.md
 ```
 
 ---
 
-## Tech Stack
+## 🛠️ Tech Stack
 
 | Layer | Technology |
 | --- | --- |
@@ -93,11 +108,11 @@ full-stack-typescript-starter-kit/
 | Backend framework | Express 5, CORS, Zod |
 | Frontend | React 19, Vite 8, TypeScript |
 | Routing & data | TanStack Router, TanStack Query |
-| Testing | `bun:test` |
+| Testing & CI | `bun:test`, GitHub Actions |
 
 ---
 
-## Getting Started
+## 🚀 Getting Started
 
 ### Prerequisites
 
@@ -107,8 +122,8 @@ full-stack-typescript-starter-kit/
 ### 1. Clone and install
 
 ```bash
-git clone https://github.com/Aderajew-Aysheshim/Full-Stack-TypeScript-starter-kit.git
-cd Full-Stack-TypeScript-starter-kit
+git clone https://github.com/Aderajew-Aysheshim/fast-nextjs.git
+cd fast-nextjs
 
 cd backend && bun install && cd ..
 cd frontend && npm install && cd ..   # or: bun install
@@ -128,18 +143,17 @@ cd frontend
 npm run dev
 ```
 
-Or run both together from the repository root (requires Bun and npm):
+Or run both together from the repository root (after installing dependencies):
 
 ```bash
-# After completing the install steps above:
 bun run dev
 ```
 
-The frontend dev server proxies `/api` and `/health` to `http://localhost:3000`, so CORS is seamless in development.
+The frontend dev server proxies `/api` and `/health` to `http://localhost:3000`, so requests are same-origin in development.
 
 ---
 
-## Environment Variables
+## 🔐 Environment Variables
 
 Copy the example files if you want to customize defaults:
 
@@ -154,11 +168,11 @@ cp frontend/.env.example frontend/.env
 | `backend` | `CORS_ORIGIN` | reflect origin | Comma-separated allowed origins |
 | `frontend` | `VITE_API_URL` | `""` (uses proxy) | API base URL override (e.g. `http://localhost:3000`) |
 
-> The API uses an in-memory store seeded with 4 sample students. Data resets when the backend restarts.
+> The API uses an in-memory store seeded with 4 sample students. Data resets when the backend restarts. For production deployments, connect your preferred database and add authentication.
 
 ---
 
-## API Reference
+## 📡 API Reference
 
 All JSON endpoints return a consistent envelope:
 
@@ -199,7 +213,7 @@ curl -X POST http://localhost:3000/api/students \
 
 ---
 
-## Available Scripts
+## 🧪 Available Scripts
 
 ### Root (`bun run <script>`)
 
@@ -214,12 +228,12 @@ curl -X POST http://localhost:3000/api/students \
 
 ### Backend (`backend/`)
 
-| Script | Command | Action |
-| --- | --- | --- |
-| `bun run dev` | `bun --watch src/server.ts` | Dev server with hot reload |
-| `bun run start` | `bun src/server.ts` | Run server without watch mode |
-| `bun run typecheck` | `tsc --noEmit` | Strict TypeScript check |
-| `bun run test` / `bun test` | `bun test` | Integration test suite |
+| Command | Action |
+| --- | --- |
+| `bun run dev` | Dev server with hot reload (`bun --watch src/server.ts`) |
+| `bun run start` | Run server without watch mode |
+| `bun run typecheck` | Strict TypeScript check (`tsc --noEmit`) |
+| `bun run test` / `bun test` | Integration test suite |
 
 ### Frontend (`frontend/`)
 
@@ -233,7 +247,7 @@ curl -X POST http://localhost:3000/api/students \
 
 ---
 
-## Frontend Routes
+## 🧭 Frontend Routes
 
 | URL | Page |
 | --- | --- |
@@ -241,6 +255,27 @@ curl -X POST http://localhost:3000/api/students \
 | `/students` | Student CRUD: create, inline edit, delete, URL-synced search (`?search=...`) |
 | `/students/:studentId` | Student detail view with inline editing |
 
-## License
+---
 
-MIT
+## 🤝 Contributing
+
+Contributions are welcome and appreciated! Please read [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md) to get started.
+
+- Fork the repo and create a feature branch
+- Make your changes with tests
+- Run `bun run typecheck && bun run test && bun run lint && bun run build`
+- Open a pull request — CI runs automatically on every PR
+
+## 🔒 Security
+
+Found a security vulnerability? Please review [SECURITY.md](SECURITY.md) and report it privately rather than opening a public issue.
+
+## ⭐ Support
+
+If FastNextJS helps you build faster, consider giving the repository a star and sharing it with others!
+
+## 📄 License
+
+Distributed under the **MIT License**. See [LICENSE](LICENSE) for details.
+
+Copyright © 2026 [Aderajew Aysheshim](https://github.com/Aderajew-Aysheshim).
