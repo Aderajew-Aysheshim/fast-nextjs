@@ -1,0 +1,16 @@
+{
+  "name": "full-stack-typescript-starter-kit",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Bun + Express 5 backend and React 19 + TanStack Router/Query frontend with shared TypeScript types",
+  "scripts": {
+    "dev": "bun scripts/dev.ts",
+    "dev:backend": "cd backend && bun run dev",
+    "dev:frontend": "cd frontend && npm run dev",
+    "start:backend": "cd backend && bun run start",
+    "build": "cd frontend && npm run build",
+    "lint": "cd frontend && npm run lint",
+    "typecheck": "cd backend && bun run typecheck && cd ../frontend && npm run typecheck",
+    "test": "cd backend && bun test"
+  }
+}

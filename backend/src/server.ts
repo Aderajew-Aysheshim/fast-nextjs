@@ -1,5 +1,7 @@
 import { app } from "./app";
-const PORT = 3000;
+
+const PORT = Number(process.env.PORT ?? 3000);
+
 app.listen(PORT, () => {
-  console.log(`I AM ADERAJEW the server is running on http://localhost:${PORT}`);
+  console.log(`API server listening on http://localhost:${PORT}`);
 });
