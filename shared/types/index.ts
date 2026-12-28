@@ -26,3 +26,9 @@ export type {
   BillingPortalResponse,
   CheckoutSessionResponse,
 } from "./billing";
+export type {
+  CreateNoteInput,
+  Note,
+  NoteUsage,
+  NotesListResponse,
+} from "./note";

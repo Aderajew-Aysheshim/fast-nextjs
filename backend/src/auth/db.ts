@@ -39,21 +39,14 @@ export interface AuthTokenRow {
 
 let dbInstance: Database | null = null;
 
-export const getAuthDb = (): Database => {
-  if (dbInstance) return dbInstance;
-
-  const dbPath = authConfig.databasePath;
-  if (dbPath !== ":memory:") {
-    fs.mkdirSync(path.dirname(path.resolve(dbPath)), { recursive: true });
+const ensureColumn = (db: Database, table: string, column: string, definition: string): void => {
+  const columns = db.query(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  if (!columns.some((col) => col.name === column)) {
+    db.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
   }
+};
 
-  const db = new Database(dbPath, { create: true });
-  db.run("PRAGMA foreign_keys = ON");
-  db.run("PRAGMA busy_timeout = 5000");
-  if (dbPath !== ":memory:") {
-    db.run("PRAGMA journal_mode = WAL");
-  }
-
+export const migrateDbSchema = (db: Database): void => {
   db.run(`
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
@@ -94,16 +87,33 @@ export const getAuthDb = (): Database => {
     CREATE INDEX IF NOT EXISTS idx_auth_tokens_user_type ON auth_tokens(user_id, type);
   `);
 
-  cleanupExpiredRows(db);
-
-  const timer = setInterval(() => {
-    try {
   ensureColumn(db, "users", "stripe_customer_id", "TEXT");
   db.run(
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_stripe_customer ON users(stripe_customer_id) WHERE stripe_customer_id IS NOT NULL",
   );
+};
 
+export const getAuthDb = (): Database => {
+  if (dbInstance) return dbInstance;
+
+  const dbPath = authConfig.databasePath;
+  if (dbPath !== ":memory:") {
+    fs.mkdirSync(path.dirname(path.resolve(dbPath)), { recursive: true });
+  }
+
+  const db = new Database(dbPath, { create: true });
+  db.run("PRAGMA foreign_keys = ON");
+  db.run("PRAGMA busy_timeout = 5000");
+  if (dbPath !== ":memory:") {
+    db.run("PRAGMA journal_mode = WAL");
+  }
+
+  migrateDbSchema(db);
   cleanupExpiredRows(db);
+
+  const timer = setInterval(() => {
+    try {
+      cleanupExpiredRows(db);
     } catch {
       // Never crash the server during background maintenance.
     }
@@ -112,13 +122,6 @@ export const getAuthDb = (): Database => {
 
   dbInstance = db;
   return db;
-};
-
-const ensureColumn = (db: Database, table: string, column: string, definition: string): void => {
-  const columns = db.query(`PRAGMA table_info(${table})`).all() as { name: string }[];
-  if (!columns.some((col) => col.name === column)) {
-    db.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
-  }
 };
 
 export const cleanupExpiredRows = (db: Database = getAuthDb()): void => {

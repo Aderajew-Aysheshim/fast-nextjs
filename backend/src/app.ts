@@ -9,6 +9,7 @@ import { createRateLimiter } from "./middlewares/rate-limit";
 import { requestLogger } from "./middlewares/request-logger";
 import { corsOptions, securityHeaders } from "./middlewares/security";
 import { billingRouter, billingWebhookHandler } from "./modules/billing/routes";
+import notesRouter from "./modules/notes/notes.routes";
 import studentsRoutes from "./modules/students/students.routes";
 import { registerDocs } from "./utils/swagger";
 
@@ -22,7 +23,14 @@ app.use(cors(corsOptions));
 app.use(requestLogger);
 
 app.get("/", (_req, res) => {
-  const endpoints = ["/health", "/api/students", "/api/auth", "/api/admin/users"];
+  const endpoints = [
+    "/health",
+    "/api/students",
+    "/api/auth",
+    "/api/admin/users",
+    "/api/billing",
+    "/api/notes",
+  ];
   if (authConfig.enableDocs) {
     endpoints.push("/docs", "/openapi.json");
   }
@@ -79,6 +87,7 @@ app.use(attachAuth);
 app.use("/api/auth", authRouter);
 app.use("/api/admin", adminRouter);
 app.use("/api/billing", billingRouter);
+app.use("/api/notes", notesRouter);
 app.use("/api/students", studentsRoutes);
 
 app.use(notFoundHandler);

@@ -81,6 +81,7 @@ Browser clients use the automatic **HttpOnly session cookie** (\`cookieAuth\`) â
     { name: "Authentication", description: "Registration, login, sessions, and password recovery" },
     { name: "Admin", description: "Admin-only user and plan management (RBAC)" },
     { name: "Billing", description: "Stripe subscriptions, Checkout sessions, Customer Portal, and signed webhooks" },
+    { name: "Notes", description: "Monetized SaaS example: free tier quota (3 notes) + Pro-only unlimited notes and CSV export" },
     { name: "Students", description: "Example CRUD module (reads public, writes require auth)" },
   ],
   paths: {
@@ -492,6 +493,68 @@ Browser clients use the automatic **HttpOnly session cookie** (\`cookieAuth\`) â
         },
       },
     },
+    "/api/notes": {
+      get: {
+        tags: ["Notes"],
+        summary: "List your notes and current plan usage (requires auth)",
+        security: protectedSecurity,
+        responses: {
+          "200": jsonResponse(
+            "Your notes and plan quota usage",
+            successEnvelope(ref("NotesListResponse")),
+          ),
+          "401": errorResponse("Authentication required"),
+        },
+      },
+      post: {
+        tags: ["Notes"],
+        summary: "Create a note (free plan capped by FREE_NOTE_LIMIT, pro unlimited)",
+        security: protectedSecurity,
+        requestBody: bodyOf("CreateNoteInput"),
+        responses: {
+          "201": jsonResponse("Note created", successEnvelope(ref("Note"))),
+          "400": errorResponse("Validation failed"),
+          "401": errorResponse("Authentication required"),
+          "403": errorResponse("Free plan note limit reached (upgrade to Pro)"),
+        },
+      },
+    },
+    "/api/notes/{id}": {
+      delete: {
+        tags: ["Notes"],
+        summary: "Delete one of your notes (requires auth)",
+        security: protectedSecurity,
+        parameters: [
+          {
+            name: "id",
+            in: "path",
+            required: true,
+            schema: { type: "string" },
+          },
+        ],
+        responses: {
+          "204": { description: "Note deleted" },
+          "401": errorResponse("Authentication required"),
+          "404": errorResponse("Note not found"),
+        },
+      },
+    },
+    "/api/notes/export": {
+      get: {
+        tags: ["Notes"],
+        summary: "Export all of your notes to CSV (Pro plan only)",
+        description: "Protected by requirePlan('pro') â€” free users receive HTTP 403 until upgraded via Stripe.",
+        security: protectedSecurity,
+        responses: {
+          "200": {
+            description: "UTF-8 CSV file download",
+            content: { "text/csv": { schema: { type: "string" } } },
+          },
+          "401": errorResponse("Authentication required"),
+          "403": errorResponse("Pro plan required"),
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
@@ -698,6 +761,44 @@ Browser clients use the automatic **HttpOnly session cookie** (\`cookieAuth\`) â
         properties: {
           field: { type: "string", example: "email" },
           message: { type: "string", example: "A valid email address is required" },
+        },
+      },
+      Note: {
+        type: "object",
+        required: ["id", "title", "content", "createdAt", "updatedAt"],
+        properties: {
+          id: { type: "string" },
+          title: { type: "string", example: "Launch checklist" },
+          content: { type: "string", example: "Ship Stripe webhook integration" },
+          createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
+        },
+      },
+      CreateNoteInput: {
+        type: "object",
+        required: ["title"],
+        properties: {
+          title: { type: "string", minLength: 1, maxLength: 120, example: "Launch checklist" },
+          content: { type: "string", maxLength: 10000, example: "Ship Stripe webhook integration" },
+        },
+      },
+      NoteUsage: {
+        type: "object",
+        required: ["used", "limit", "plan", "canCreate", "canExport"],
+        properties: {
+          used: { type: "integer", example: 2 },
+          limit: { type: "integer", nullable: true, example: 3 },
+          plan: { type: "string", enum: ["free", "pro"] },
+          canCreate: { type: "boolean" },
+          canExport: { type: "boolean" },
+        },
+      },
+      NotesListResponse: {
+        type: "object",
+        required: ["notes", "usage"],
+        properties: {
+          notes: { type: "array", items: ref("Note") },
+          usage: ref("NoteUsage"),
         },
       },
       BillingConfigResponse: {
