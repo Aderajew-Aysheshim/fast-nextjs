@@ -1,21 +1,31 @@
 import express from "express";
 import cors from "cors";
 import type { ApiSuccess, HealthStatus } from "../../shared/types/index";
+import { authConfig } from "./auth/config";
+import { attachAuth, csrfProtection } from "./auth/middleware";
+import { adminRouter, authRouter } from "./auth/routes";
 import { errorHandler, notFoundHandler } from "./middlewares/error-handler";
+import { createRateLimiter } from "./middlewares/rate-limit";
 import { requestLogger } from "./middlewares/request-logger";
+import { corsOptions, securityHeaders } from "./middlewares/security";
 import studentsRoutes from "./modules/students/students.routes";
+import { registerDocs } from "./utils/swagger";
 
 export const app = express();
 
-app.use(
-  cors({
-    origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(",") : true,
-  }),
-);
-app.use(express.json());
+app.disable("x-powered-by");
+app.set("trust proxy", authConfig.trustProxy);
+
+app.use(securityHeaders);
+app.use(cors(corsOptions));
 app.use(requestLogger);
 
 app.get("/", (_req, res) => {
+  const endpoints = ["/health", "/api/students", "/api/auth", "/api/admin/users"];
+  if (authConfig.enableDocs) {
+    endpoints.push("/docs", "/openapi.json");
+  }
+
   const body: ApiSuccess<{
     name: string;
     version: string;
@@ -25,7 +35,7 @@ app.get("/", (_req, res) => {
     data: {
       name: "FastNextJS API",
       version: "1.0.0",
-      endpoints: ["/health", "/api/students"],
+      endpoints,
     },
   };
   res.json(body);
@@ -44,6 +54,23 @@ app.get("/health", (_req, res) => {
   res.json(body);
 });
 
+registerDocs(app);
+
+app.use(express.json({ limit: "100kb" }));
+
+app.use(
+  "/api",
+  createRateLimiter({
+    windowMs: authConfig.rateLimits.api.windowMs,
+    limit: authConfig.rateLimits.api.limit,
+    keyPrefix: "api",
+  }),
+);
+app.use("/api", csrfProtection);
+app.use(attachAuth);
+
+app.use("/api/auth", authRouter);
+app.use("/api/admin", adminRouter);
 app.use("/api/students", studentsRoutes);
 
 app.use(notFoundHandler);

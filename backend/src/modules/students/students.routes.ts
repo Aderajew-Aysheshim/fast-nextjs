@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { requireAuth } from "../../auth/middleware";
 import { validateBody } from "../../middlewares/validate";
 import {
   createStudentHandler,
@@ -16,9 +17,9 @@ const router = Router();
 
 router.get("/", getStudents);
 router.get("/:id", getStudent);
-router.post("/", validateBody(createStudentSchema), createStudentHandler);
-router.patch("/:id", validateBody(updateStudentSchema), updateStudentHandler);
-router.put("/:id", validateBody(updateStudentSchema), updateStudentHandler);
-router.delete("/:id", deleteStudentHandler);
+router.post("/", requireAuth, validateBody(createStudentSchema), createStudentHandler);
+router.patch("/:id", requireAuth, validateBody(updateStudentSchema), updateStudentHandler);
+router.put("/:id", requireAuth, validateBody(updateStudentSchema), updateStudentHandler);
+router.delete("/:id", requireAuth, deleteStudentHandler);
 
 export default router;

@@ -1,0 +1,11 @@
+process.env.NODE_ENV = "test";
+process.env.DATABASE_PATH = ":memory:";
+process.env.COOKIE_SECURE = "false";
+process.env.SESSION_COOKIE_NAME = "fn_session";
+process.env.SEED_DEMO_ADMIN = "false";
+process.env.EXPOSE_DEV_TOKENS = "true";
+process.env.API_RATE_LIMIT_MAX = "10000";
+process.env.AUTH_RATE_LIMIT_MAX = "10000";
+process.env.LOGIN_RATE_LIMIT_MAX = "10000";
+process.env.PASSWORD_RESET_RATE_LIMIT_MAX = "10000";
+process.env.ADMIN_EMAILS = "admin-test@fastnextjs.test";
