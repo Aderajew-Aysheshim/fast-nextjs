@@ -1,29 +1,44 @@
 import { Link } from "@tanstack/react-router";
 import { useHealth } from "../features/health/api";
 import { useStudents } from "../features/students/hooks";
+import { useAuth } from "../features/auth/useAuth";
 
 const stackItems = [
   {
-    title: "Bun + Express 5",
-    detail: "Modular routes, controllers, services, Zod validation and error middleware.",
+    title: "Argon2id Auth & HttpOnly Sessions",
+    detail:
+      "Memory-hard password hashing, 256-bit opaque tokens stored as SHA-256 hashes in SQLite, immediate revocation, sliding expiry and token rotation.",
   },
   {
-    title: "Shared Types",
-    detail: "Student and API response contracts live in /shared/types and are imported by both apps.",
+    title: "Defense-in-Depth Security",
+    detail:
+      "Helmet CSP headers, strict CORS allowlist, Origin + X-Requested-With CSRF checks, proxy-safe rate limits, lockout-free brute-force protection and audit logs.",
   },
   {
-    title: "TanStack Router",
-    detail: "Type-safe routes with URL search params, preloading and custom 404 handling.",
+    title: "Email Verification & Recovery",
+    detail:
+      "Single-use hashed tokens for email verification and password reset, constant-time login checks that block user enumeration, Resend-ready mailer.",
   },
   {
-    title: "TanStack Query",
-    detail: "Server-state caching, background refetching and automatic cache invalidation.",
+    title: "Roles & Paid Plans Built In",
+    detail:
+      "user/admin roles and free/pro plans with requireRole() and requirePlan() guards plus an admin panel — ready to connect Stripe webhooks.",
+  },
+  {
+    title: "FastAPI-Style Interactive Docs",
+    detail: "Swagger UI at /docs with one-click Bearer token Authorize and a full OpenAPI 3 spec at /openapi.json.",
+  },
+  {
+    title: "End-to-End Type Safety",
+    detail:
+      "Bun + Express 5 API, Zod schemas, React 19, TanStack Router & Query, and shared TypeScript contracts across the whole stack.",
   },
 ];
 
 export function DashboardPage() {
   const health = useHealth();
   const students = useStudents();
+  const { user } = useAuth();
 
   const count = students.data?.length ?? 0;
   const avgAge =
@@ -43,32 +58,44 @@ export function DashboardPage() {
     <div className="page-stack">
       <section className="hero-card">
         <div className="hero-copy">
-          <span className="eyebrow">Full-Stack TypeScript Boilerplate</span>
-          <h1>Build faster with end-to-end type safety.</h1>
+          <span className="eyebrow">Secure Full-Stack TypeScript Starter</span>
+          <h1>Launch and monetize your SaaS faster.</h1>
           <p>
-            A production-ready foundation pairing a Bun &amp; Express API with React,
-            TanStack Router, TanStack Query and shared TypeScript contracts.
+            Production-grade auth, security hardening, database-backed sessions, roles, subscription
+            plans and interactive API docs — ready to customize and ship on day one.
           </p>
           <div className="hero-actions">
-            <Link to="/students" className="btn btn-primary">
+            {user ? (
+              <Link to="/account" className="btn btn-primary">
+                Account &amp; security
+              </Link>
+            ) : (
+              <Link to="/register" search={{}} className="btn btn-primary">
+                Create free account
+              </Link>
+            )}
+            <Link to="/students" className="btn btn-secondary">
               Manage students
             </Link>
-            <a href="http://localhost:3000/health" target="_blank" rel="noreferrer" className="btn btn-secondary">
-              Open API health
+            <a href="/docs" target="_blank" rel="noreferrer" className="btn btn-secondary">
+              Interactive API Docs
             </a>
           </div>
         </div>
-        <div className="code-card" aria-label="Shared types preview">
-          <div className="code-card-header">shared/types/student.ts</div>
-          <pre>{`export interface Student {
-  id: number;
-  name: string;
-  email: string;
-  age: number;
-  major: string;
-  createdAt: string;
-  updatedAt: string;
-}`}</pre>
+        <div className="code-card" aria-label="Auth guards preview">
+          <div className="code-card-header">Protect any route in one line</div>
+          <pre>{`// Authentication + database session check
+router.post("/", requireAuth, createHandler);
+
+// Role-based access (RBAC)
+app.use("/api/admin", requireRole("admin"), adminRouter);
+
+// Monetization: paid plan gate
+router.get("/export", requirePlan("pro"), exportCsv);
+
+// User model (shared/types/auth.ts)
+// { role: "user" | "admin", plan: "free" | "pro",
+//   emailVerified: boolean, ... }`}</pre>
         </div>
       </section>
 
@@ -85,26 +112,30 @@ export function DashboardPage() {
           </small>
         </div>
         <div className="card stat-card">
-          <span className="muted">Total students</span>
-          <strong>{students.isLoading ? "..." : count}</strong>
-          <small className="muted">Live from /api/students</small>
+          <span className="muted">Signed in as</span>
+          <strong style={{ fontSize: "1.05rem" }}>
+            {user ? user.email : "Guest (public)"}
+          </strong>
+          <small className="muted">
+            {user ? `${user.role} · ${user.plan} plan` : "Sign in to create or edit"}
+          </small>
         </div>
         <div className="card stat-card">
-          <span className="muted">Majors represented</span>
-          <strong>{students.isLoading ? "..." : majors}</strong>
-          <small className="muted">Across active students</small>
+          <span className="muted">Total students</span>
+          <strong>{students.isLoading ? "..." : count}</strong>
+          <small className="muted">Public GET /api/students</small>
         </div>
         <div className="card stat-card">
           <span className="muted">Average age</span>
           <strong>{students.isLoading ? "..." : avgAge}</strong>
-          <small className="muted">Years</small>
+          <small className="muted">{majors} majors represented</small>
         </div>
       </section>
 
       <section className="section-block">
         <div className="section-heading">
-          <h2>What&apos;s included</h2>
-          <p className="muted">Every promised feature is wired end to end.</p>
+          <h2>Security &amp; monetization built in</h2>
+          <p className="muted">Everything wired end to end, tested, and documented.</p>
         </div>
         <div className="feature-grid">
           {stackItems.map((item) => (

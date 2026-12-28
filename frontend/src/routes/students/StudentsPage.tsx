@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import type { CreateStudentInput, Student } from "../../../../shared/types/index";
 import { ErrorBanner, LoadingState } from "../../components/Feedback";
 import { ApiError } from "../../lib/api";
 import { getErrorMessage } from "../../lib/errors";
+import { useAuth } from "../../features/auth/useAuth";
 import { StudentForm } from "../../features/students/components/StudentForm";
 import { StudentTable } from "../../features/students/components/StudentTable";
 import {
@@ -25,6 +26,7 @@ export function StudentsPage() {
   const [formKey, setFormKey] = useState(0);
   const [notice, setNotice] = useState<Notice | null>(null);
 
+  const { user, isLoading: authLoading } = useAuth();
   const studentsQuery = useStudents(search);
   const createMutation = useCreateStudent();
   const updateMutation = useUpdateStudent();
@@ -148,25 +150,45 @@ export function StudentsPage() {
         </div>
       )}
 
-      <section className="card form-card">
-        <div className="section-heading compact">
-          <h2>{editingStudent ? `Edit student #${editingStudent.id}` : "Add a student"}</h2>
-          <p className="muted">
-            {editingStudent
-              ? "Update the fields below and save your changes."
-              : "Validated on both the client and the server with Zod."}
-          </p>
-        </div>
-        <StudentForm
-          key={editingStudent ? `edit-${editingStudent.id}` : `create-${formKey}`}
-          initialValues={editingStudent ? toInitial(editingStudent) : undefined}
-          submitLabel={editingStudent ? "Save changes" : "Create student"}
-          isSubmitting={createMutation.isPending || updateMutation.isPending}
-          serverErrors={activeServerErrors}
-          onSubmit={editingStudent ? handleUpdate : handleCreate}
-          onCancel={editingStudent ? () => setEditingStudent(null) : undefined}
-        />
-      </section>
+      {!authLoading && !user ? (
+        <section className="card form-card">
+          <div className="section-heading compact">
+            <h2>Sign in to manage students</h2>
+            <p className="muted">
+              Anyone can read this list. Creating, editing, and deleting require a signed-in session
+              (protected by <code>requireAuth</code>).
+            </p>
+          </div>
+          <div className="form-actions">
+            <Link to="/login" search={{ redirect: "/students" }} className="btn btn-primary">
+              Sign in
+            </Link>
+            <Link to="/register" search={{ redirect: "/students" }} className="btn btn-secondary">
+              Create free account
+            </Link>
+          </div>
+        </section>
+      ) : (
+        <section className="card form-card">
+          <div className="section-heading compact">
+            <h2>{editingStudent ? `Edit student #${editingStudent.id}` : "Add a student"}</h2>
+            <p className="muted">
+              {editingStudent
+                ? "Update the fields below and save your changes."
+                : "Validated on both the client and the server with Zod."}
+            </p>
+          </div>
+          <StudentForm
+            key={editingStudent ? `edit-${editingStudent.id}` : `create-${formKey}`}
+            initialValues={editingStudent ? toInitial(editingStudent) : undefined}
+            submitLabel={editingStudent ? "Save changes" : "Create student"}
+            isSubmitting={createMutation.isPending || updateMutation.isPending}
+            serverErrors={activeServerErrors}
+            onSubmit={editingStudent ? handleUpdate : handleCreate}
+            onCancel={editingStudent ? () => setEditingStudent(null) : undefined}
+          />
+        </section>
+      )}
 
       <section className="card list-card">
         <div className="section-heading compact list-header">
@@ -192,6 +214,7 @@ export function StudentsPage() {
             onDelete={handleDelete}
             deletingId={deleteMutation.isPending ? deleteMutation.variables : undefined}
             disableActions={isBusy}
+            readOnly={!user}
           />
         )}
       </section>

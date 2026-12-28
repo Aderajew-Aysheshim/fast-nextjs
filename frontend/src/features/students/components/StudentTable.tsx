@@ -7,6 +7,7 @@ interface StudentTableProps {
   onDelete: (student: Student) => void;
   deletingId?: number;
   disableActions: boolean;
+  readOnly?: boolean;
 }
 
 export function StudentTable({
@@ -15,6 +16,7 @@ export function StudentTable({
   onDelete,
   deletingId,
   disableActions,
+  readOnly = false,
 }: StudentTableProps) {
   if (students.length === 0) {
     return (
@@ -57,22 +59,26 @@ export function StudentTable({
                   >
                     View
                   </Link>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-secondary"
-                    onClick={() => onEdit(student)}
-                    disabled={disableActions}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-danger"
-                    onClick={() => onDelete(student)}
-                    disabled={disableActions || deletingId === student.id}
-                  >
-                    {deletingId === student.id ? "Deleting..." : "Delete"}
-                  </button>
+                  {!readOnly && (
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-secondary"
+                        onClick={() => onEdit(student)}
+                        disabled={disableActions}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-danger"
+                        onClick={() => onDelete(student)}
+                        disabled={disableActions || deletingId === student.id}
+                      >
+                        {deletingId === student.id ? "Deleting..." : "Delete"}
+                      </button>
+                    </>
+                  )}
                 </div>
               </td>
             </tr>

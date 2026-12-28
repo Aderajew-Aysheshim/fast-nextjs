@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import type { CreateStudentInput } from "../../../../shared/types/index";
 import { ErrorBanner, LoadingState } from "../../components/Feedback";
 import { getErrorMessage } from "../../lib/errors";
+import { useAuth } from "../../features/auth/useAuth";
 import { StudentForm } from "../../features/students/components/StudentForm";
 import { useStudent, useUpdateStudent } from "../../features/students/hooks";
 const dateFormatter = new Intl.DateTimeFormat("en-US", {
@@ -16,6 +17,7 @@ export function StudentDetailPage() {
   const id = Number(studentId);
   const isValidId = Number.isInteger(id) && id > 0;
 
+  const { user } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
   const studentQuery = useStudent(id);
   const updateMutation = useUpdateStudent();
@@ -120,16 +122,26 @@ export function StudentDetailPage() {
           </dl>
 
           <div className="form-actions">
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                updateMutation.reset();
-                setIsEditing(true);
-              }}
-            >
-              Edit student
-            </button>
+            {user ? (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  updateMutation.reset();
+                  setIsEditing(true);
+                }}
+              >
+                Edit student
+              </button>
+            ) : (
+              <Link
+                to="/login"
+                search={{ redirect: `/students/${student.id}` }}
+                className="btn btn-primary"
+              >
+                Sign in to edit
+              </Link>
+            )}
             <button
               type="button"
               className="btn btn-secondary"

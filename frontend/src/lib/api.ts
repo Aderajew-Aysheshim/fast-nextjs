@@ -28,7 +28,9 @@ export const apiRequest = async <T>(
   try {
     response = await fetch(`${BASE_URL}${path}`, {
       ...rest,
+      credentials: "include",
       headers: {
+        "X-Requested-With": "XMLHttpRequest",
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
         ...headers,
       },
@@ -45,17 +47,20 @@ export const apiRequest = async <T>(
     return undefined as T;
   }
 
-  let payload: ApiResponse<T>;
+  let payload: ApiResponse<T> & { retryAfter?: number };
   try {
-    payload = (await response.json()) as ApiResponse<T>;
+    payload = (await response.json()) as ApiResponse<T> & { retryAfter?: number };
   } catch {
     throw new ApiError(`Unexpected response from server (${response.status})`, response.status);
   }
 
   if (!response.ok || !payload.success) {
-    const message = !payload.success
+    let message = !payload.success
       ? payload.message
       : `Request failed with status ${response.status}`;
+    if (response.status === 429 && payload.retryAfter) {
+      message = `${message} (retry in ${payload.retryAfter}s)`;
+    }
     const errors = !payload.success ? payload.errors : undefined;
     throw new ApiError(message, response.status, errors);
   }
