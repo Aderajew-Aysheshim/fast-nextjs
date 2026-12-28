@@ -146,12 +146,12 @@ export const deleteBookmarkForUser = (userId: string, id: string): void => {
 ```
 
 Notice:
-- **Never trust a client-supplied `userId`** — always take it from `req.user` (populated by `attachAuth` / `requireAuth`).
+- **Never trust a client-supplied `userId`** — always take it from `req.authUser.id` (populated by `attachAuth` / `requireAuth`).
 - Scope `SELECT`/`DELETE` by `user_id` in SQL so one user can never read or delete another user's rows (`404`, not `403`, avoids leaking existence).
 
 ### `bookmarks.routes.ts`
 
-Look at `backend/src/modules/notes/notes.routes.ts` for how `req.user` is typed. Following the same pattern:
+Look at `backend/src/modules/notes/notes.routes.ts` for how `req.authUser` is used (authenticated user is attached to `req.authUser` by `attachAuth`/`requireAuth`). Following the same pattern:
 
 ```ts
 import { Router } from "express";
@@ -169,8 +169,8 @@ import {
 const router = Router();
 
 const getUserId = (req: Request): string => {
-  if (!req.user) throw new Error("Authenticated user missing on request");
-  return req.user.id;
+  if (!req.authUser) throw new Error("Authenticated user missing on request");
+  return req.authUser.id;
 };
 
 router.use(requireAuth);
@@ -408,7 +408,7 @@ If your page reads URL query parameters (like `notes.tsx` does), add `validateSe
 
 Register in `frontend/src/router.tsx`:
 1. `import { bookmarksRoute } from "./routes/bookmarks";`
-2. Add `bookmarksRoute` to `rootRoute.addChildren([...])` (and `as const` `RouteTypes` array if present in `router.tsx` — mirror the `notesRoute` entry).
+2. Add `bookmarksRoute` to `rootRoute.addChildren([...])` right next to `notesRoute` (the existing `as const` children array powers type-safe `to="/bookmarks"` links automatically).
 
 Optional navbar link in `frontend/src/components/Layout.tsx` inside `.nav-links`:
 
