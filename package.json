@@ -1,9 +1,19 @@
 {
-  "name": "fast-nextjs",
-  "private": false,
-  "version": "1.0.0",
-  "description": "FastNextJS — Fast, production-ready full-stack TypeScript starter kit with Bun, Express 5, React 19, TanStack Router & Query, and shared types",
+  "name": "create-fast-nextjs",
+  "version": "1.1.0",
+  "description": "FastNextJS — Full-stack TypeScript SaaS starter (Bun, Express 5, React 19, TanStack, Argon2id auth, sessions, roles, Stripe plans, Swagger, Docker)",
+  "bin": {
+    "create-fast-nextjs": "scripts/create-app.mjs"
+  },
+  "files": [
+    "scripts/create-app.mjs"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "keywords": [
+    "create-fast-nextjs",
+    "fast-nextjs",
     "fullstack",
     "typescript",
     "bun",
@@ -11,11 +21,27 @@
     "react",
     "tanstack-router",
     "tanstack-query",
+    "authentication",
+    "auth",
+    "argon2",
+    "security",
+    "stripe",
+    "saas",
+    "openapi",
+    "swagger",
+    "sqlite",
+    "docker",
     "starter-kit",
     "boilerplate"
   ],
   "author": "Aderajew Aysheshim <aysheshimaderajew600@gmail.com>",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Aderajew-Aysheshim/fast-nextjs.git"
+  },
+  "bugs": "https://github.com/Aderajew-Aysheshim/fast-nextjs/issues",
+  "homepage": "https://github.com/Aderajew-Aysheshim/fast-nextjs#readme",
   "scripts": {
     "dev": "bun scripts/dev.ts",
     "dev:backend": "cd backend && bun run dev",
