@@ -10,3 +10,14 @@ export type {
   Student,
   UpdateStudentInput,
 } from "./student";
+export type {
+  AuthResult,
+  ForgotPasswordResponse,
+  MeResponse,
+  MessageResponse,
+  PlanTier,
+  PublicUser,
+  SessionInfo,
+  UserRole,
+  UsersListResponse,
+} from "./auth";
