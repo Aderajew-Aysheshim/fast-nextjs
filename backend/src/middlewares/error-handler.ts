@@ -1,21 +1,29 @@
 import type { ErrorRequestHandler, RequestHandler } from "express";
 import type { ApiFailure } from "../../../shared/types/index";
 import { HttpError } from "../utils/http-error";
+import type { HttpFailure } from "../utils/http-error";
 
 export const notFoundHandler: RequestHandler = (req, res) => {
   const body: ApiFailure = {
     success: false,
-    message: `Route not found: ${req.method} ${req.originalUrl}`,
+    message: `Route not found: ${req.method} ${req.path}`,
   };
   res.status(404).json(body);
 };
 
 export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
   if (err instanceof HttpError) {
-    const body: ApiFailure = {
+    if (err.statusCode === 429 && err.retryAfter !== undefined) {
+      res.setHeader("Retry-After", String(err.retryAfter));
+    }
+    if (err.statusCode === 401) {
+      res.setHeader("WWW-Authenticate", 'Bearer realm="FastNextJS API"');
+    }
+    const body: HttpFailure = {
       success: false,
       message: err.message,
       ...(err.errors ? { errors: err.errors } : {}),
+      ...(err.retryAfter !== undefined ? { retryAfter: err.retryAfter } : {}),
     };
     res.status(err.statusCode).json(body);
     return;
