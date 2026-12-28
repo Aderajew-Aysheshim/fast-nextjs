@@ -50,6 +50,8 @@
     "build": "cd frontend && npm run build",
     "lint": "cd frontend && npm run lint",
     "typecheck": "cd backend && bun run typecheck && cd ../frontend && npm run typecheck",
-    "test": "cd backend && bun test"
+    "test": "cd backend && bun test",
+    "test:scaffold": "node scripts/test-scaffold.mjs",
+    "check:docs": "node scripts/check-docs.mjs"
   }
 }

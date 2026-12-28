@@ -91,11 +91,19 @@ function commandExists(command) {
   return !result.error && result.status === 0;
 }
 
+function quoteShellArg(arg) {
+  if (!/^[a-zA-Z0-9_./:=+@-]+$/.test(arg)) {
+    return `"${arg.replace(/"/g, '\\"')}"`;
+  }
+  return arg;
+}
+
 function run(command, args, cwd) {
-  const result = spawnSync(command, args, {
+  const isWin = process.platform === "win32";
+  const result = spawnSync(command, isWin ? args.map(quoteShellArg) : args, {
     cwd,
     stdio: "inherit",
-    shell: process.platform === "win32",
+    shell: isWin,
   });
   if (result.error || result.status !== 0) {
     throw new Error(`Command failed: ${command} ${args.join(" ")}`);

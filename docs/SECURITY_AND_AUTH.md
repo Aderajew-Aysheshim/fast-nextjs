@@ -53,8 +53,8 @@ Built by `buildSessionCookie`:
 ### Single-use tokens (email verification & password reset)
 
 - Stored in `auth_tokens` as SHA-256 hashes with expiration and a consumed timestamp.
-- **Email verification**: 24-hour TTL (check `service.ts` for exact TTL constants — 24h verify, 30m reset). Used tokens cannot be reused.
-- **Password reset**: 30-minute TTL. `POST /api/auth/forgot-password` returns the same generic success message whether or not the email exists (and enforces a resend cooldown per account + stricter IP rate limit).
+- **Email verification**: 24-hour TTL (`24 * 60 * 60 * 1000` ms). Used tokens cannot be reused.
+- **Password reset**: 30-minute TTL (`30 * 60 * 1000` ms). `POST /api/auth/forgot-password` returns the same generic success message whether or not the email exists, enforces a per-email cooldown of at most 3 reset requests per 15 minutes (in-memory), and applies the stricter IP rate limit (`PASSWORD_RESET_RATE_LIMIT_MAX`, default 10 per 15 min).
 - **Dev token convenience**: in non-production with `EXPOSE_DEV_TOKENS=true` (default when not production), API responses include `devToken` so you can test flows without an email provider. This is **hard-disabled** in production (`isProduction ? false : ...`).
 
 ### Bearer tokens

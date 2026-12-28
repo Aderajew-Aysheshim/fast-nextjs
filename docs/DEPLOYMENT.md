@@ -72,7 +72,9 @@ services:
       - "127.0.0.1:8080:80"
 ```
 
-Note: `EMAIL_FROM` in Compose substitution with quotes — keep quotes around the YAML value or avoid inner double quotes, e.g. `EMAIL_FROM: ${EMAIL_FROM:-FastNextJS <noreply@example.com>}`. Prefer single-word display names or no angle brackets issues by setting `EMAIL_FROM: noreply@yourdomain.com` if needed — the default `FastNextJS <onboarding@resend.dev>` works out of the box.
+Notes on `EMAIL_FROM` and `.env` for Compose:
+- Docker Compose loads `.env` from the repository root and substitutes `${EMAIL_FROM:-}` into container env. Double quotes around values in `.env` are stripped by Compose, so `EMAIL_FROM="FastNextJS <noreply@yourdomain.com>"` arrives cleanly as `FastNextJS <noreply@yourdomain.com>`.
+- `EMAIL_FROM` must be a verified sender address/domain in Resend. The default `FastNextJS <onboarding@resend.dev>` is only suitable for testing (Resend restricts `onboarding@resend.dev` delivery). If `RESEND_API_KEY` is left empty, emails are printed to container logs instead (`docker compose logs -f backend`).
 
 ### 3. Build and start
 

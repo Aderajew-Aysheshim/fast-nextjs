@@ -27,7 +27,7 @@ cd my-saas
 What happens automatically:
 
 1. Clones `main` from GitHub (shallow, single branch) into `my-saas`.
-2. Deletes the template's `.git` folder and runs `git init -b main` so your project starts with a clean commit history (your initial commit is created for you — check `git log`).
+2. Deletes the template's `.git` folder and runs `git init -b main` so your project starts on a fresh `main` branch with no template history. Your files are ready for your own first commit (`git add -A && git commit -m "Initial commit"`).
 3. Replaces the root `package.json` `name` with a slugified version of `my-saas`.
 4. Copies `backend/.env.example` to `backend/.env`.
 5. Runs `bun install` in `backend/` and `npm install` in `frontend/`.

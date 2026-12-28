@@ -64,3 +64,21 @@ jobs:
 
       - name: Typecheck and build
         run: npm run build
+
+  template-checks:
+    name: Scaffolder and docs links
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Test CLI scaffolder
+        run: node scripts/test-scaffold.mjs
+
+      - name: Check documentation links
+        run: node scripts/check-docs.mjs

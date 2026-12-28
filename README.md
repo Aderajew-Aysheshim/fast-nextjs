@@ -345,6 +345,8 @@ fast-nextjs/
 | `bun run test` | Backend integration tests (`cd backend && bun test`) |
 | `bun run lint` | Frontend ESLint |
 | `bun run build` | Frontend production build (`tsc -b && vite build`) |
+| `bun run test:scaffold` | Tests the CLI scaffolder (`create-app.mjs`) into a temporary directory (uses Node + git, no package installs) |
+| `bun run check:docs` | Verifies relative Markdown file links in `README.md`, root docs, and `docs/*.md` |
 
 ### Backend / Frontend
 
