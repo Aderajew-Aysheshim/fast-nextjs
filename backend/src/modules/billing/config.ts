@@ -11,9 +11,9 @@ export const getBillingConfig = () => {
     stripeProPriceId: process.env.STRIPE_PRO_PRICE_ID ?? "",
     stripeWebhookSecret:
       process.env.STRIPE_WEBHOOK_SECRET || (!isProduction ? LOCAL_DEV_WEBHOOK_SECRET : ""),
-    proPriceLabel: process.env.STRIPE_PRO_PRICE_LABEL ?? "$19/month",
+    proPriceLabel: process.env.STRIPE_PRO_PRICE_LABEL || "$19/month",
     freeNoteLimit:
       Number.isInteger(parsedLimit) && parsedLimit > 0 ? parsedLimit : 3,
-    appUrl: (process.env.APP_URL ?? "http://localhost:5173").replace(/\/+$/, ""),
+    appUrl: (process.env.APP_URL || "http://localhost:5173").replace(/\/+$/, ""),
   };
 };

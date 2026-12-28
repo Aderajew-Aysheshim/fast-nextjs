@@ -35,7 +35,7 @@ export const authConfig = {
   isTest: process.env.NODE_ENV === "test",
   nodeEnv: process.env.NODE_ENV ?? "development",
   trustedOrigins: buildTrustedOrigins(),
-  appUrl: (process.env.APP_URL ?? "http://localhost:5173").replace(/\/+$/, ""),
+  appUrl: (process.env.APP_URL || "http://localhost:5173").replace(/\/+$/, ""),
   cookieSecure,
   cookieName:
     process.env.SESSION_COOKIE_NAME ?? (cookieSecure ? "__Host-fn_session" : "fn_session"),
@@ -54,7 +54,7 @@ export const authConfig = {
   enableDocs: process.env.ENABLE_DOCS !== "false",
   trustProxy: parseIntEnv(process.env.TRUST_PROXY, 0),
   resendApiKey: process.env.RESEND_API_KEY ?? "",
-  emailFrom: process.env.EMAIL_FROM ?? "FastNextJS <onboarding@resend.dev>",
+  emailFrom: process.env.EMAIL_FROM || "FastNextJS <onboarding@resend.dev>",
   passwordMinLength: 10,
   passwordMaxLength: 128,
   sessionCleanupIntervalMs: 60 * 60 * 1000,
