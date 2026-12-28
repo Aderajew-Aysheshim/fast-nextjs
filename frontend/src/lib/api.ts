@@ -1,6 +1,7 @@
 import type { ApiFieldError, ApiResponse } from "../../../shared/types/index";
 
-const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? "";
+export const API_BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? "";
+const BASE_URL = API_BASE_URL;
 
 export class ApiError extends Error {
   readonly status: number;

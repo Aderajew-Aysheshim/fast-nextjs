@@ -42,6 +42,14 @@ export function Layout({ children }: LayoutProps) {
             >
               Students
             </Link>
+            <Link
+              to="/notes"
+              search={{}}
+              activeProps={{ className: "nav-link active" }}
+              className="nav-link"
+            >
+              Pro Notes
+            </Link>
             <a href="/docs" target="_blank" rel="noreferrer" className="nav-link">
               API Docs
             </a>
