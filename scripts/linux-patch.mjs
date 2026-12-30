@@ -107,9 +107,11 @@ function main() {
     process.exit(1);
   }
 
-  const hasPerl = !run("perl", ["--version"]).error;
-  const checkpatchPath = path.join("scripts", "checkpatch.pl");
-  const maintainersPath = path.join("scripts", "get_maintainer.pl");
+  const perlVersion = run("perl", ["--version"]);
+  const hasPerl = !perlVersion.error && perlVersion.status === 0;
+  const kernelRoot = git(["rev-parse", "--show-toplevel"]).trim();
+  const checkpatchPath = path.join(kernelRoot, "scripts", "checkpatch.pl");
+  const maintainersPath = path.join(kernelRoot, "scripts", "get_maintainer.pl");
   const inKernelTree = fs.existsSync(checkpatchPath) && fs.existsSync(maintainersPath);
 
   if (!inKernelTree) {
@@ -121,9 +123,9 @@ function main() {
 
   let patchText;
   if (opts.worktree) {
-    const rawDiff = git(["diff"]);
+    const rawDiff = git(["diff", "HEAD"]);
     if (!rawDiff.trim()) {
-      console.error("Error: working tree diff is empty. Commit first (git commit -s) or stage changes.");
+      console.error("Error: working tree diff is empty. Commit first (git commit -s) or make uncommitted changes.");
       process.exit(1);
     }
     patchText = rawDiff;
@@ -173,7 +175,7 @@ function main() {
       console.log("get_maintainer skipped: perl not found on PATH.");
     } else {
       const files = opts.worktree
-        ? git(["diff", "--name-only"]).split(/\r?\n/).filter(Boolean)
+        ? git(["diff", "HEAD", "--name-only"]).split(/\r?\n/).filter(Boolean)
         : git(["diff-tree", "--no-commit-id", "--name-only", "-r", opts.commit])
             .split(/\r?\n/)
             .filter(Boolean);

@@ -67,11 +67,14 @@ registerDocs(app);
 
 app.post(
   "/api/billing/webhook",
+  createRateLimiter({
+    windowMs: 60_000,
+    limit: 100,
+    keyPrefix: "billing-webhook",
+  }),
   express.raw({ type: "*/*", limit: "200kb" }),
   billingWebhookHandler,
 );
-
-app.use(express.json({ limit: "100kb" }));
 
 app.use(
   "/api",
@@ -83,6 +86,7 @@ app.use(
 );
 app.use("/api", csrfProtection);
 app.use(attachAuth);
+app.use(express.json({ limit: "100kb" }));
 
 app.use("/api/auth", authRouter);
 app.use("/api/admin", adminRouter);

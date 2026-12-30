@@ -115,16 +115,27 @@ describe("rate limiter security", () => {
 
   it("distinguishes client IPs when trustProxy is configured for a reverse proxy", async () => {
     const r1 = await fetch(`${baseUrl}/proxy`, {
-      headers: { "X-Forwarded-For": "198.51.100.1" },
+      headers: { "X-Forwarded-For": "198.51.100.1, 127.0.0.1" },
     });
     const r2 = await fetch(`${baseUrl}/proxy`, {
-      headers: { "X-Forwarded-For": "198.51.100.2" },
+      headers: { "X-Forwarded-For": "198.51.100.2, 127.0.0.1" },
     });
     const r1Again = await fetch(`${baseUrl}/proxy`, {
-      headers: { "X-Forwarded-For": "198.51.100.1" },
+      headers: { "X-Forwarded-For": "198.51.100.1, 127.0.0.1" },
     });
     expect(r1.status).toBe(200);
     expect(r2.status).toBe(200);
     expect(r1Again.status).toBe(429);
+  });
+
+  it("ignores spoofed single-entry X-Forwarded-For when shorter than trustProxy + 1", async () => {
+    const r1 = await fetch(`${baseUrl}/proxy`, {
+      headers: { "X-Forwarded-For": "203.0.113.1" },
+    });
+    const r2 = await fetch(`${baseUrl}/proxy`, {
+      headers: { "X-Forwarded-For": "203.0.113.2" },
+    });
+    expect(r1.status).toBe(200);
+    expect(r2.status).toBe(429);
   });
 });

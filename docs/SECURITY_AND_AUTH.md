@@ -71,7 +71,7 @@ Source: `backend/src/auth/middleware.ts` (`csrfProtection`), `backend/src/middle
 
 Rules for `POST`, `PUT`, `PATCH`, `DELETE`:
 
-1. **If `Origin` header is present**: it must exactly match one of `authConfig.trustedOrigins` (default localhost dev origins plus your comma-separated `CORS_ORIGIN`, trailing slashes stripped). Missing `Origin` check rejects `"null"` origins. Non-trusted origins get `403` — even with a Bearer token. Simple cross-site HTML form posts (which always send `Origin`) are blocked here.
+1. **If `Origin` header is present**: it must exactly match one of `authConfig.trustedOrigins` (case-insensitive; comma-separated `CORS_ORIGIN`, trailing slashes stripped). Localhost dev origins are added **only outside production**, so production fails closed until `CORS_ORIGIN` is configured. Missing `Origin` check rejects `"null"` origins. Non-trusted origins get `403` — even with a Bearer token. Simple cross-site HTML form posts (which always send `Origin`) are blocked here.
 2. **If the session cookie is present and no `Authorization` header is present**: requires header `X-Requested-With: XMLHttpRequest`. Cross-origin sites cannot send non-simple custom headers without triggering a preflight that strict CORS rejects.
 
 The frontend API client (`frontend/src/lib/api.ts`) automatically sends `credentials: "include"` and `X-Requested-With: XMLHttpRequest` on requests.
@@ -95,16 +95,17 @@ Fixed-window in-memory rate limiters keyed by **client IP** (`createHash` SHA-25
 | Limiter | Window | Default max | Env override | Notes |
 | --- | --- | --- | --- | --- |
 | Global `/api` | 60s | 300 | `API_RATE_LIMIT_MAX` | Applied to all `/api` routes |
-| Auth routes group | 15 min | 60 | `AUTH_RATE_LIMIT_MAX` | Applied on `authRouter` |
+| Sensitive auth endpoints | 15 min | 60 | `AUTH_RATE_LIMIT_MAX` | Applied only to `/register`, `/login`, `/forgot-password`, `/reset-password`, `/verify-email`; authenticated `me`/sessions/logout do not consume it |
 | Login | 10 min | 10 | `LOGIN_RATE_LIMIT_MAX` | `skipSuccessfulRequests: true` — failed logins count, successful ones reset/decrement so real users aren't locked out |
 | Password reset / forgot password | 15 min | 10 | `PASSWORD_RESET_RATE_LIMIT_MAX` | Protects email spamming |
+| Stripe webhook | 60s | 100 | fixed | Dedicated limiter on `/api/billing/webhook` |
 
 When a limit is exceeded the API returns `429` with `Retry-After` and `RateLimit-*` headers.
 
 **Proxy trust (`TRUST_PROXY`)**:
 - Defaults to `0` (socket IP only) so a direct client cannot spoof `X-Forwarded-For`.
 - Set `TRUST_PROXY=1` when running behind one reverse proxy (Nginx, Caddy, Docker Compose frontend, Cloudflare + one proxy = count hops carefully).
-- `getClientIp` walks `X-Forwarded-For` from the right using the exact `trustProxy` hop count. Setting it too high lets attackers forge `X-Forwarded-For` and bypass per-IP limits.
+- `getClientIp` walks `X-Forwarded-For` from the right using the exact `trustProxy` hop count and requires at least `trustProxy + 1` entries; otherwise it uses the socket IP (normalized for `::ffff:` IPv4-mapped addresses). Setting `TRUST_PROXY` too high lets attackers forge `X-Forwarded-For` and bypass per-IP limits.
 - The rate limiter is per-process memory. In a multi-replica deployment, back it with Redis or another shared store.
 
 ---
@@ -141,8 +142,9 @@ Source: `backend/src/modules/billing/stripe.ts`, `routes.ts`, `service.ts`
 - Rejects requests if the webhook secret is not configured (fails closed, HTTP `400`).
 - Rejects timestamps older than **300 seconds** tolerance to prevent replay attacks.
 - Computes `HMAC-SHA256(secret, "${t}.${rawBody}")` and compares with `timingSafeEqual`.
-- Webhook handling updates `users.plan` and `stripe_customer_id` and emits an audit log (`billing.plan_changed` with `via: "stripe_webhook"`).
-- Local development fallback: when `STRIPE_WEBHOOK_SECRET` is unset and `NODE_ENV !== "production"`, `config.ts` uses `LOCAL_DEV_WEBHOOK_SECRET` (`whsec_fastnextjs_local_dev_secret`) so `scripts/simulate-stripe-event.mjs` can sign test events. In production there is **no** fallback secret.
+- Webhook handling deduplicates event IDs in `stripe_events` and applies plan changes in event timestamp order (`users.stripe_event_ts`, `users.stripe_subscription_id`), ignoring replays and stale events. `checkout.session.completed` upgrades only `mode="subscription"` with `payment_status` of `paid` or `no_payment_required`; customer-ID collisions are audited (`billing.customer_conflict`) rather than stealing another user's customer record. Plan changes emit `billing.plan_changed` (`via: "stripe_webhook"`).
+- Local development fallback: when `STRIPE_WEBHOOK_SECRET` is unset, `NODE_ENV` is `development`/`test`, `STRIPE_SECRET_KEY` is unset, and `ALLOW_DEV_WEBHOOK_SECRET !== "false"`, `config.ts` uses `LOCAL_DEV_WEBHOOK_SECRET` (`whsec_fastnextjs_local_dev_secret`) so `scripts/simulate-stripe-event.mjs` can sign test events. In production there is **no** fallback secret.
+- Email delivery is fail-closed in production: empty `RESEND_API_KEY` returns `503` and provider/network errors return `502` so reset/verification links are never printed to stdout.
 
 ---
 
@@ -182,7 +184,7 @@ Backend (`backend/.env.example` has defaults):
 | `NODE_ENV` | `development` | `development` / `test` / `production` |
 | `DATABASE_PATH` | `./data/fastnextjs.sqlite` | SQLite database file (use a persistent disk path in prod) |
 | `APP_URL` | `http://localhost:5173` | Public web origin for email links and Stripe redirects |
-| `CORS_ORIGIN` | localhost origins | Comma-separated exact allowed origins (also CSRF allowlist) |
+| `CORS_ORIGIN` | localhost origins outside prod; required in prod | Comma-separated exact allowed origins (also CSRF allowlist) |
 | `COOKIE_SECURE` | `true` if prod else `false` | Sets `Secure` on cookies, HSTS, and default `__Host-` cookie name |
 | `SESSION_COOKIE_NAME` | `fn_session` or `__Host-fn_session` | Session cookie name override |
 | `SESSION_TTL_HOURS` | `168` | Default session lifetime (hours) |
@@ -193,7 +195,7 @@ Backend (`backend/.env.example` has defaults):
 | `SEED_DEMO_ADMIN` | `true` in dev | Seed demo admin in non-production |
 | `DEMO_ADMIN_EMAIL` | `admin@fastnextjs.dev` | Dev demo admin email |
 | `DEMO_ADMIN_PASSWORD` | `Admin12345!` | Dev demo admin password (change in `.env` if sharing a dev DB) |
-| `RESEND_API_KEY` | empty | Resend API key (`re_...`). Empty -> emails print to server console |
+| `RESEND_API_KEY` | empty (required in production) | Resend API key (`re_...`). Empty outside prod -> emails print to server console; empty in prod -> HTTP `503` |
 | `EMAIL_FROM` | `FastNextJS <onboarding@resend.dev>` | Sender address (must be verified in Resend for production) |
 | `EXPOSE_DEV_TOKENS` | `true` outside prod | Return `devToken` in verification/reset responses (forced `false` in prod) |
 | `ENABLE_DOCS` | `true` | Serve Swagger UI `/docs` and `/openapi.json` |
@@ -205,7 +207,8 @@ Backend (`backend/.env.example` has defaults):
 | `STRIPE_PUBLISHABLE_KEY` | empty | Returned by `/api/billing/config` for Stripe.js if you add Stripe Elements |
 | `STRIPE_PRO_PRICE_ID` | empty | Price ID for Pro subscription |
 | `STRIPE_PRO_PRICE_LABEL` | `$19/month` | UI label for Pro plan |
-| `STRIPE_WEBHOOK_SECRET` | local dev secret outside prod | HMAC secret (`whsec_...`) — **required in production** for webhooks |
+| `STRIPE_WEBHOOK_SECRET` | local dev secret outside prod unless disabled | HMAC secret (`whsec_...`) — **required in production** for webhooks |
+| `ALLOW_DEV_WEBHOOK_SECRET` | `true` outside prod | Set `false` to disable the local simulator webhook secret even in dev/test |
 | `FREE_NOTE_LIMIT` | `3` | Max notes for `free` plan users |
 
 Frontend: `VITE_API_URL` (empty by default; leave empty when frontend and API share an origin/proxy).
@@ -221,7 +224,7 @@ Before exposing your app to the internet:
 - [ ] `APP_URL` and `CORS_ORIGIN` set to your exact `https://` origin(s) — no `*`, no trailing path.
 - [ ] `TRUST_PROXY` matches your real proxy chain (typically `1` behind Nginx/Caddy/Docker Nginx, or platform edge hop count).
 - [ ] `ADMIN_EMAILS` contains only trusted admin addresses. Disable public sign-up or add an allowlist in `registerUser` if your app is invite-only.
-- [ ] `RESEND_API_KEY` and verified `EMAIL_FROM` configured so password reset / verification emails actually reach users (not just stdout logs).
+- [ ] `RESEND_API_KEY` and verified `EMAIL_FROM` configured so password reset / verification emails actually reach users (production fails closed with `503` without a key).
 - [ ] `STRIPE_WEBHOOK_SECRET` configured from the live webhook endpoint if using Stripe — never leave a custom/shared value.
 - [ ] `ENABLE_DOCS=false` if you prefer not to expose public API documentation (optional — docs don't bypass auth).
 - [ ] Persistent volume mounted at `/app/data` with regular off-site SQLite backups and tested restores.

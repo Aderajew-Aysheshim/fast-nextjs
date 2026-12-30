@@ -5,6 +5,7 @@ import type { PlanTier } from "../../../../shared/types/index";
 import type { StripeEvent } from "./stripe";
 
 const ACTIVE_SUBSCRIPTION_STATUSES = new Set(["active", "trialing"]);
+const PAID_CHECKOUT_STATUSES = new Set(["paid", "no_payment_required"]);
 
 const asRecord = (value: unknown): Record<string, unknown> | undefined =>
   value && typeof value === "object" && !Array.isArray(value)
@@ -14,20 +15,65 @@ const asRecord = (value: unknown): Record<string, unknown> | undefined =>
 const asNonEmptyString = (value: unknown): string | undefined =>
   typeof value === "string" && value.length > 0 ? value : undefined;
 
+const recordProcessedEvent = (event: StripeEvent): boolean => {
+  const eventId = asNonEmptyString(event.id);
+  if (!eventId) return true;
+  const result = getAuthDb()
+    .query("INSERT OR IGNORE INTO stripe_events (id, type, processed_at) VALUES (?, ?, ?)")
+    .run(eventId, event.type ?? "", new Date().toISOString());
+  return result.changes === 1;
+};
+
+const getEventTimestamp = (event: StripeEvent): number =>
+  typeof event.created === "number" && Number.isFinite(event.created)
+    ? Math.floor(event.created)
+    : 0;
+
+const isNotStale = (user: UserRow, eventTs: number): boolean =>
+  eventTs >= (user.stripe_event_ts ?? 0);
+
+const isMatchingSubscription = (user: UserRow, subscriptionId: string | undefined): boolean =>
+  !user.stripe_subscription_id ||
+  !subscriptionId ||
+  user.stripe_subscription_id === subscriptionId;
+
 export const applyUserPlan = (
   userId: string,
   plan: PlanTier,
-  stripeCustomerId?: string | null,
+  options: {
+    stripeCustomerId?: string | null;
+    stripeSubscriptionId?: string | null;
+    eventTs?: number;
+  } = {},
 ): UserRow | undefined => {
   const db = getAuthDb();
-  const now = new Date().toISOString();
-  if (stripeCustomerId !== undefined) {
-    db.query(
-      "UPDATE users SET plan = ?, stripe_customer_id = COALESCE(?, stripe_customer_id), updated_at = ? WHERE id = ?",
-    ).run(plan, stripeCustomerId, now, userId);
-  } else {
-    db.query("UPDATE users SET plan = ?, updated_at = ? WHERE id = ?").run(plan, now, userId);
+  const current = getUserRowById(userId);
+  if (!current) return undefined;
+
+  let customerId = current.stripe_customer_id;
+  if (options.stripeCustomerId) {
+    const owner = findUserByStripeCustomerId(options.stripeCustomerId);
+    if (owner && owner.id !== userId) {
+      auditLog("billing.customer_conflict", {
+        userId,
+        customerId: options.stripeCustomerId,
+        ownerId: owner.id,
+      });
+    } else {
+      customerId = options.stripeCustomerId;
+    }
   }
+
+  const subscriptionId =
+    options.stripeSubscriptionId !== undefined
+      ? options.stripeSubscriptionId
+      : (current.stripe_subscription_id ?? null);
+  const eventTs = Math.max(current.stripe_event_ts ?? 0, options.eventTs ?? 0);
+  const now = new Date().toISOString();
+
+  db.query(
+    "UPDATE users SET plan = ?, stripe_customer_id = ?, stripe_subscription_id = ?, stripe_event_ts = ?, updated_at = ? WHERE id = ?",
+  ).run(plan, customerId, subscriptionId, eventTs, now, userId);
 
   auditLog("billing.plan_changed", { userId, plan, via: "stripe_webhook" });
   return getUserRowById(userId);
@@ -76,14 +122,38 @@ export const handleStripeEvent = (
     return { received: true, handled: false, detail: "Event has no data.object payload" };
   }
 
+  if (!recordProcessedEvent(event)) {
+    return { received: true, handled: false, detail: "Duplicate event ignored" };
+  }
+
+  const eventTs = getEventTimestamp(event);
+
   switch (event.type) {
     case "checkout.session.completed": {
+      const mode = asNonEmptyString(obj.mode);
+      const paymentStatus = asNonEmptyString(obj.payment_status);
+      if (mode !== "subscription" || !paymentStatus || !PAID_CHECKOUT_STATUSES.has(paymentStatus)) {
+        return {
+          received: true,
+          handled: false,
+          detail: "Checkout not paid for a subscription; waiting for payment confirmation",
+        };
+      }
+
       const user = resolveTargetUser(obj);
       if (!user) {
         auditLog("billing.user_not_found", { eventType: event.type });
         return { received: true, handled: false, detail: "No matching user found" };
       }
-      applyUserPlan(user.id, "pro", asNonEmptyString(obj.customer) ?? null);
+      if (!isNotStale(user, eventTs)) {
+        return { received: true, handled: false, detail: "Stale checkout event ignored" };
+      }
+
+      applyUserPlan(user.id, "pro", {
+        stripeCustomerId: asNonEmptyString(obj.customer) ?? null,
+        stripeSubscriptionId: asNonEmptyString(obj.subscription) ?? null,
+        eventTs,
+      });
       return { received: true, handled: true, detail: "Plan upgraded to pro" };
     }
 
@@ -93,9 +163,20 @@ export const handleStripeEvent = (
       if (!user) {
         return { received: true, handled: false, detail: "No matching user for subscription" };
       }
+      const subscriptionId = asNonEmptyString(obj.id);
+      if (!isMatchingSubscription(user, subscriptionId)) {
+        return { received: true, handled: false, detail: "Unrelated subscription event ignored" };
+      }
+      if (!isNotStale(user, eventTs)) {
+        return { received: true, handled: false, detail: "Stale subscription event ignored" };
+      }
       const status = asNonEmptyString(obj.status) ?? "";
       const plan: PlanTier = ACTIVE_SUBSCRIPTION_STATUSES.has(status) ? "pro" : "free";
-      applyUserPlan(user.id, plan, asNonEmptyString(obj.customer) ?? null);
+      applyUserPlan(user.id, plan, {
+        stripeCustomerId: asNonEmptyString(obj.customer) ?? null,
+        stripeSubscriptionId: subscriptionId ?? null,
+        eventTs,
+      });
       return { received: true, handled: true, detail: `Subscription ${status} -> ${plan}` };
     }
 
@@ -104,7 +185,17 @@ export const handleStripeEvent = (
       if (!user) {
         return { received: true, handled: false, detail: "No matching user for deletion" };
       }
-      applyUserPlan(user.id, "free");
+      const subscriptionId = asNonEmptyString(obj.id);
+      if (!isMatchingSubscription(user, subscriptionId)) {
+        return { received: true, handled: false, detail: "Unrelated subscription deletion ignored" };
+      }
+      if (!isNotStale(user, eventTs)) {
+        return { received: true, handled: false, detail: "Stale subscription deletion ignored" };
+      }
+      applyUserPlan(user.id, "free", {
+        stripeSubscriptionId: null,
+        eventTs,
+      });
       return { received: true, handled: true, detail: "Subscription ended -> downgraded to free" };
     }
 

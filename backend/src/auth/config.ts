@@ -16,16 +16,19 @@ const DEFAULT_ORIGINS = [
   "http://localhost:3000",
 ];
 
+const isProduction = process.env.NODE_ENV === "production";
+
 const buildTrustedOrigins = (): string[] => {
   const configured = parseList(process.env.CORS_ORIGIN).filter((origin) => origin !== "*");
   if (process.env.CORS_ORIGIN?.includes("*")) {
     console.warn("[security] CORS_ORIGIN='*' is ignored because credentialed cookies require explicit origins.");
   }
-  const merged = new Set([...DEFAULT_ORIGINS, ...configured].map((o) => o.replace(/\/+$/, "")));
+  const defaults = isProduction ? [] : DEFAULT_ORIGINS;
+  const merged = new Set(
+    [...defaults, ...configured].map((o) => o.replace(/\/+$/, "").toLowerCase()),
+  );
   return [...merged];
 };
-
-const isProduction = process.env.NODE_ENV === "production";
 const cookieSecure = process.env.COOKIE_SECURE
   ? process.env.COOKIE_SECURE === "true"
   : isProduction;

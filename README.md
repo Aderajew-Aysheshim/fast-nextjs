@@ -140,16 +140,16 @@ docker compose up --build
 3. Click **Upgrade to Pro**. Because Stripe keys are not configured locally, the app shows a local test command. Run it from the project root (in a new terminal):
 
    ```bash
-   node scripts/simulate-stripe-event.mjs --email you@example.com
+   node scripts/simulate-stripe-event.mjs --email "you@example.com"
    ```
 
-   Replace `you@example.com` with your account's email.
+   Replace `you@example.com` with your account's email (or paste the command shown in the local card, which uses `\"<your-email>\"` so your shell never interprets shell metacharacters). The simulator reads `backend/.env` and sends a deterministic `subscription` ID for cancellation events.
 4. Click **Refresh plan** on the page. Your plan is now **Pro** (the backend verified a real HMAC-SHA256 signed webhook). Create unlimited notes and click **Export CSV (Pro)**.
 
 To simulate a cancellation / downgrade:
 
 ```bash
-node scripts/simulate-stripe-event.mjs --email you@example.com --type customer.subscription.deleted
+node scripts/simulate-stripe-event.mjs --email "you@example.com" --type customer.subscription.deleted
 ```
 
 Downgrading does not delete existing notes, but blocks creating new ones while you are over the free limit until you free up slots.
@@ -273,19 +273,19 @@ Key backend variables (full table in [docs/SECURITY_AND_AUTH.md](docs/SECURITY_A
 | `NODE_ENV` | `development` | `development`, `test`, or `production` |
 | `DATABASE_PATH` | `./data/fastnextjs.sqlite` | SQLite file path (`:memory:` in tests) |
 | `APP_URL` | `http://localhost:5173` | Public frontend URL used for email links & Stripe redirects |
-| `CORS_ORIGIN` | localhost defaults | Comma-separated allowed origins (also CSRF allowlist; `*` ignored) |
+| `CORS_ORIGIN` | localhost defaults outside prod; required in prod | Comma-separated allowed origins (also CSRF allowlist; `*` ignored) |
 | `COOKIE_SECURE` | `false` dev / `true` prod | Require HTTPS cookies (set `false` for local HTTP Docker) |
 | `SESSION_COOKIE_NAME` | `fn_session` (or `__Host-fn_session` when secure) | Cookie name override |
 | `SESSION_TTL_HOURS` | `168` | Session lifetime (sliding) |
 | `TRUST_PROXY` | `0` | Number of trusted proxy hops (`1` behind Nginx/Compose) |
 | `ADMIN_EMAILS` | empty | Emails granted `admin` role on registration |
 | `SEED_DEMO_ADMIN` | `true` in dev | Dev demo admin seeding (ignored in production) |
-| `RESEND_API_KEY` / `EMAIL_FROM` | empty | Transactional email via Resend (console logs when unset) |
+| `RESEND_API_KEY` / `EMAIL_FROM` | empty (required in prod) | Transactional email via Resend (console logs outside prod when unset; `503` in prod) |
 | `ENABLE_DOCS` | `true` | Serve `/docs` and `/openapi.json` |
 | `STRIPE_SECRET_KEY` | empty | Stripe secret key |
 | `STRIPE_PRO_PRICE_ID` | empty | Recurring price ID for Pro plan |
 | `STRIPE_PRO_PRICE_LABEL` | `$19/month` | Display label for Pro plan |
-| `STRIPE_WEBHOOK_SECRET` | empty (local dev fallback secret outside prod) | HMAC signing secret for Stripe webhooks |
+| `STRIPE_WEBHOOK_SECRET` | empty (local dev fallback secret outside prod unless `ALLOW_DEV_WEBHOOK_SECRET=false`) | HMAC signing secret for Stripe webhooks (events deduplicated and ordered) |
 | `FREE_NOTE_LIMIT` | `3` | Free-tier note cap |
 
 Frontend:

@@ -20,8 +20,8 @@ export const extractRequestToken = (
   headers: { authorization?: string | undefined; cookie?: string | undefined },
 ): { token: string; source: "cookie" | "bearer" } | null => {
   const authHeader = headers.authorization;
-  if (authHeader && authHeader.startsWith("Bearer ")) {
-    const bearerToken = authHeader.slice("Bearer ".length).trim();
+  if (authHeader && /^Bearer\s+/i.test(authHeader)) {
+    const bearerToken = authHeader.replace(/^Bearer\s+/i, "").trim();
     if (bearerToken) return { token: bearerToken, source: "bearer" };
   }
 
@@ -105,10 +105,10 @@ export const csrfProtection: RequestHandler = (req, _res, next) => {
 
   const origin = req.headers.origin;
   if (origin !== undefined) {
-    const normalizedOrigin = origin.replace(/\/+$/, "");
+    const normalizedOrigin = origin.replace(/\/+$/, "").toLowerCase();
     if (
       !origin ||
-      origin.toLowerCase() === "null" ||
+      normalizedOrigin === "null" ||
       !authConfig.trustedOrigins.includes(normalizedOrigin)
     ) {
       next(HttpError.forbidden("Request origin is not trusted."));
@@ -117,7 +117,7 @@ export const csrfProtection: RequestHandler = (req, _res, next) => {
   }
 
   const hasSessionCookie = Boolean(parseCookies(req.headers.cookie)[authConfig.cookieName]);
-  const hasBearerHeader = Boolean(req.headers.authorization);
+  const hasBearerHeader = /^Bearer\s+\S+/i.test(req.headers.authorization ?? "");
   if (hasSessionCookie && !hasBearerHeader) {
     const requestedWith = req.headers["x-requested-with"];
     if (requestedWith !== "XMLHttpRequest") {

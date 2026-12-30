@@ -13,14 +13,27 @@ const children = [
   }),
 ];
 
-const shutdown = () => {
+let shuttingDown = false;
+
+const shutdown = (code = 0) => {
+  if (shuttingDown) return;
+  shuttingDown = true;
   for (const child of children) {
-    child.kill();
+    if (isWindows && child.pid) {
+      Bun.spawnSync(["taskkill", "/T", "/F", "/PID", String(child.pid)], {
+        stdout: "ignore",
+        stderr: "ignore",
+      });
+    } else {
+      child.kill();
+    }
   }
-  process.exit(0);
+  process.exit(code);
 };
 
-process.on("SIGINT", shutdown);
-process.on("SIGTERM", shutdown);
+process.on("SIGINT", () => shutdown(0));
+process.on("SIGTERM", () => shutdown(0));
 
-await Promise.all(children.map((child) => child.exited));
+const exitCodes = await Promise.all(children.map((child) => child.exited));
+const failed = exitCodes.find((code) => code !== 0);
+shutdown(typeof failed === "number" ? failed : 1);

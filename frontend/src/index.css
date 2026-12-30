@@ -590,6 +590,12 @@ input:disabled {
   border-color: color-mix(in srgb, var(--success) 25%, transparent);
 }
 
+.alert-warn {
+  background: color-mix(in srgb, var(--warning, #f59e0b) 12%, transparent);
+  color: var(--warning, #b45309);
+  border-color: color-mix(in srgb, var(--warning, #f59e0b) 30%, transparent);
+}
+
 .alert-actions {
   display: flex;
   gap: 8px;

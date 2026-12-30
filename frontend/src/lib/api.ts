@@ -1,6 +1,9 @@
 import type { ApiFieldError, ApiResponse } from "../../../shared/types/index";
 
-export const API_BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? "";
+export const API_BASE_URL = ((import.meta.env.VITE_API_URL as string | undefined) ?? "").replace(
+  /\/+$/,
+  "",
+);
 const BASE_URL = API_BASE_URL;
 
 export class ApiError extends Error {
@@ -39,7 +42,7 @@ export const apiRequest = async <T>(
     });
   } catch {
     throw new ApiError(
-      "Cannot reach the backend server. Make sure it is running on http://localhost:3000.",
+      "Cannot reach the backend server. Check your connection and API URL.",
       0,
     );
   }

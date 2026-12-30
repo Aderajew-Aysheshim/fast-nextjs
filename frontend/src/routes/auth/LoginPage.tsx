@@ -135,19 +135,21 @@ export function LoginPage() {
           </Link>
         </div>
 
-        <div className="demo-hint">
-          <p className="muted small-text">Local development only — seeded demo admin account:</p>
-          <button
-            type="button"
-            className="btn btn-sm btn-secondary"
-            onClick={() => {
-              setEmail("admin@fastnextjs.dev");
-              setPassword("Admin12345!");
-            }}
-          >
-            Autofill demo admin (admin@fastnextjs.dev)
-          </button>
-        </div>
+        {import.meta.env.DEV && (
+          <div className="demo-hint">
+            <p className="muted small-text">Local development only — seeded demo admin account:</p>
+            <button
+              type="button"
+              className="btn btn-sm btn-secondary"
+              onClick={() => {
+                setEmail("admin@fastnextjs.dev");
+                setPassword("Admin12345!");
+              }}
+            >
+              Autofill demo admin (admin@fastnextjs.dev)
+            </button>
+          </div>
+        )}
       </section>
     </div>
   );

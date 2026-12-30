@@ -29,16 +29,25 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
     return;
   }
 
-  if (
-    err instanceof SyntaxError &&
-    "status" in err &&
-    (err as SyntaxError & { status?: number }).status === 400
-  ) {
+  const parserError = err as {
+    status?: number;
+    statusCode?: number;
+    type?: string;
+  } & Error;
+  const parserStatus = parserError.status ?? parserError.statusCode;
+
+  if (parserStatus && parserStatus >= 400 && parserStatus < 500) {
+    const message =
+      err instanceof SyntaxError
+        ? "Invalid JSON body"
+        : parserError.type === "entity.too.large"
+          ? "Request body is too large"
+          : parserError.message || "Invalid request body";
     const body: ApiFailure = {
       success: false,
-      message: "Invalid JSON body",
+      message,
     };
-    res.status(400).json(body);
+    res.status(parserStatus).json(body);
     return;
   }
 

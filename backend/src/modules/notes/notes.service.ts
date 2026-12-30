@@ -19,26 +19,7 @@ interface NoteRow {
   updated_at: string;
 }
 
-let tableReady = false;
-
-const getNotesDb = (): Database => {
-  const db = getAuthDb();
-  if (!tableReady) {
-    db.run(`
-      CREATE TABLE IF NOT EXISTS notes (
-        id TEXT PRIMARY KEY,
-        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-        title TEXT NOT NULL,
-        content TEXT NOT NULL DEFAULT '',
-        created_at TEXT NOT NULL,
-        updated_at TEXT NOT NULL
-      );
-    `);
-    db.run("CREATE INDEX IF NOT EXISTS idx_notes_user_id ON notes(user_id, created_at DESC)");
-    tableReady = true;
-  }
-  return db;
-};
+const getNotesDb = (): Database => getAuthDb();
 
 const toNote = (row: NoteRow): Note => ({
   id: row.id,
@@ -89,12 +70,19 @@ export const listNotesForUser = (user: PublicUser): { notes: Note[]; usage: Note
 
 export const createNoteForUser = (user: PublicUser, input: CreateNoteBody): Note => {
   const db = getNotesDb();
-  const limit = isProUser(user) ? null : getBillingConfig().freeNoteLimit;
   const now = new Date().toISOString();
   const id = randomUUID();
 
   db.exec("BEGIN IMMEDIATE");
   try {
+    const currentUser = db
+      .query("SELECT plan, role FROM users WHERE id = ?")
+      .get(user.id) as { plan: string; role: string } | null;
+    const limit =
+      currentUser && isProUser({ plan: currentUser.plan as PublicUser["plan"], role: currentUser.role as PublicUser["role"] })
+        ? null
+        : getBillingConfig().freeNoteLimit;
+
     if (limit !== null) {
       const used = countNotes(db, user.id);
       if (used >= limit) {
@@ -136,7 +124,7 @@ export const deleteNoteForUser = (user: PublicUser, noteId: string): void => {
 
 const escapeCsvCell = (value: string): string => {
   let safe = value;
-  if (/^[=+\-@\t\r]/.test(safe)) {
+  if (/^[=+\-@\t\r\n]/.test(safe)) {
     safe = `'${safe}`;
   }
   if (/[",\r\n]/.test(safe)) {
@@ -149,7 +137,7 @@ export const buildNotesCsv = (user: PublicUser): string => {
   const db = getNotesDb();
   const rows = db
     .query(
-      "SELECT id, user_id, title, content, created_at, updated_at FROM notes WHERE user_id = ? ORDER BY created_at DESC",
+      "SELECT id, user_id, title, content, created_at, updated_at FROM notes WHERE user_id = ? ORDER BY created_at DESC, id DESC",
     )
     .all(user.id) as NoteRow[];
 

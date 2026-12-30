@@ -1,10 +1,12 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useSearch } from "@tanstack/react-router";
-import { authApi } from "../../features/auth/api";
+import { useQueryClient } from "@tanstack/react-query";
+import { authApi, authKeys } from "../../features/auth/api";
 import { getErrorMessage } from "../../lib/errors";
 
 export function ResetPasswordPage() {
+  const queryClient = useQueryClient();
   const { token } = useSearch({ from: "/reset-password" });
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -23,6 +25,8 @@ export function ResetPasswordPage() {
     setIsSubmitting(true);
     try {
       const result = await authApi.resetPassword({ token, password });
+      queryClient.clear();
+      queryClient.setQueryData(authKeys.me, null);
       setDoneMessage(result.message);
     } catch (err) {
       setError(getErrorMessage(err));

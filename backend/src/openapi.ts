@@ -1,3 +1,5 @@
+import { authConfig } from "./auth/config";
+
 const successEnvelope = (dataSchema: Record<string, unknown>) => ({
   type: "object",
   required: ["success", "data"],
@@ -246,7 +248,7 @@ Browser clients use the automatic **HttpOnly session cookie** (\`cookieAuth\`) â
         tags: ["Authentication"],
         summary: "Request password reset link",
         description:
-          "Always returns the same 200 message whether or not the email exists (prevents user enumeration). Uses Resend API when RESEND_API_KEY is set; logs to console in development.",
+          "Always returns the same 200 message whether or not the email exists (prevents user enumeration). Uses Resend API when RESEND_API_KEY is set; logs to console outside production, or returns 503 in production if email delivery is not configured.",
         requestBody: bodyOf("ForgotPasswordRequest"),
         responses: {
           "200": jsonResponse("Generic confirmation (dev includes devResetToken)", successEnvelope(ref("ForgotPasswordResponse"))),
@@ -472,7 +474,16 @@ Browser clients use the automatic **HttpOnly session cookie** (\`cookieAuth\`) â
         tags: ["Billing"],
         summary: "Stripe webhook receiver (HMAC-SHA256 signature + replay protection verified)",
         description:
-          "Raw JSON body verified against the Stripe-Signature header. Handles checkout.session.completed, customer.subscription.created/updated/deleted, and invoice.payment_failed.",
+          "Raw JSON body verified against the Stripe-Signature header. Handles checkout.session.completed, customer.subscription.created/updated/deleted, and invoice.payment_failed. Events are deduplicated and ordered by creation timestamp.",
+        parameters: [
+          {
+            name: "Stripe-Signature",
+            in: "header",
+            required: true,
+            description: "Stripe webhook signature header (`t=<timestamp>,v1=<hmac-sha256>`)",
+            schema: { type: "string" },
+          },
+        ],
         requestBody: {
           required: true,
           content: { "application/json": { schema: { type: "object" } } },
@@ -561,7 +572,7 @@ Browser clients use the automatic **HttpOnly session cookie** (\`cookieAuth\`) â
       cookieAuth: {
         type: "apiKey",
         in: "cookie",
-        name: "fn_session",
+        name: authConfig.cookieName,
         description: "HttpOnly session cookie automatically set by login/register",
       },
       bearerAuth: {

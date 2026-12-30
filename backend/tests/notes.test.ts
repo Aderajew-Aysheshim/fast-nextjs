@@ -38,10 +38,14 @@ const apiFetch = (
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
 
+let eventClock = Math.floor(Date.now() / 1000);
+
 const sendSignedStripeEvent = async (type: string, object: Record<string, unknown>) => {
+  eventClock += 1;
   const payload = JSON.stringify({
     id: `evt_notes_${Date.now()}_${Math.random()}`,
     type,
+    created: eventClock,
     data: { object },
   });
   const t = Math.floor(Date.now() / 1000);
@@ -164,8 +168,11 @@ describe("monetized Notes module (free quota vs Pro perks)", () => {
 
   it("upgrades to Pro via signed webhook, unlocks CSV export, and downgrades safely on cancellation", async () => {
     await sendSignedStripeEvent("checkout.session.completed", {
+      mode: "subscription",
+      payment_status: "paid",
       client_reference_id: freeUserId,
       customer: PRO_CUSTOMER_ID,
+      subscription: "sub_notes_lifecycle_1",
       customer_details: { email: freeUserEmail },
     });
 
@@ -185,6 +192,7 @@ describe("monetized Notes module (free quota vs Pro perks)", () => {
     expect(csv).toContain("'=SUM(A1:A9)");
 
     await sendSignedStripeEvent("customer.subscription.deleted", {
+      id: "sub_notes_lifecycle_1",
       customer: PRO_CUSTOMER_ID,
       status: "canceled",
     });

@@ -77,8 +77,7 @@ billingRouter.post("/checkout", requireAuth, async (req: Request, res: Response)
         url: null,
         configured: false,
         message:
-          "Stripe keys are not set yet. Test the full upgrade flow locally with: node scripts/simulate-stripe-event.mjs --email " +
-          user.email,
+          "Stripe keys are not set yet. Test the full upgrade flow locally with: node scripts/simulate-stripe-event.mjs --email \"<your-email>\"",
       },
     };
     res.status(200).json(body);

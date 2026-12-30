@@ -40,6 +40,11 @@ const emailCooldowns = new Map<string, number[]>();
 
 const isEmailCoolingDown = (keyHash: string): boolean => {
   const now = Date.now();
+  for (const [key, timestamps] of emailCooldowns) {
+    if (timestamps.every((ts) => now - ts >= EMAIL_COOLDOWN_WINDOW_MS)) {
+      emailCooldowns.delete(key);
+    }
+  }
   const timestamps = (emailCooldowns.get(keyHash) ?? []).filter(
     (ts) => now - ts < EMAIL_COOLDOWN_WINDOW_MS,
   );
@@ -194,14 +199,22 @@ export const registerUser = async (
     role === "admin" || (authConfig.firstUserAdmin && existingCount === 0) ? "admin" : "user";
   const id = randomUUID();
 
-  db.query(
-    "INSERT INTO users (id, email, name, password_hash, role, plan, email_verified, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'free', 0, ?, ?)",
-  ).run(id, email, input.name.trim(), passwordHash, assignedRole, now, now);
+  try {
+    db.query(
+      "INSERT INTO users (id, email, name, password_hash, role, plan, email_verified, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'free', 0, ?, ?)",
+    ).run(id, email, input.name.trim(), passwordHash, assignedRole, now, now);
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("UNIQUE constraint failed")) {
+      auditLog("auth.register_blocked", { ip: meta.ip, email, reason: "email_exists" });
+      throw HttpError.conflict("An account with this email already exists");
+    }
+    throw error;
+  }
 
   const userRow = getUserRowById(id);
   if (!userRow) throw new Error("Failed to create user");
 
-  const session = createSession(id, true, meta);
+  const session = createSession(id, false, meta);
   const verificationToken = issueTokenForUser(
     id,
     "verify_email",
@@ -313,6 +326,7 @@ export const changePassword = async (
       userId,
     );
     db.query("DELETE FROM sessions WHERE user_id = ? AND id != ?").run(userId, currentSessionId);
+    db.query("DELETE FROM auth_tokens WHERE user_id = ?").run(userId);
     db.query(
       "UPDATE sessions SET token_hash = ?, expires_at = ?, last_used_at = ?, ttl_ms = ? WHERE id = ? AND user_id = ?",
     ).run(hashToken(rawToken), newExpires, now.toISOString(), ttlMs, currentSessionId, userId);
@@ -370,6 +384,14 @@ export const resetPassword = async (token: string, newPassword: string): Promise
   const db = getAuthDb();
 
   const tx = db.transaction(() => {
+    const consumed = db
+      .query(
+        "DELETE FROM auth_tokens WHERE token_hash = ? AND type = 'reset_password' AND expires_at > ?",
+      )
+      .run(tokenHash, now);
+    if (consumed.changes !== 1) {
+      throw HttpError.badRequest("Password reset link is invalid or has expired. Request a new one.");
+    }
     db.query("DELETE FROM auth_tokens WHERE user_id = ?").run(tokenRow.user_id);
     db.query("UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?").run(
       passwordHash,
@@ -391,13 +413,25 @@ export const verifyEmailWithToken = (token: string): PublicUser => {
 
   const now = new Date().toISOString();
   const db = getAuthDb();
-  db.query("UPDATE users SET email_verified = 1, updated_at = ? WHERE id = ?").run(
-    now,
-    tokenRow.user_id,
-  );
-  db.query("DELETE FROM auth_tokens WHERE user_id = ? AND type = 'verify_email'").run(
-    tokenRow.user_id,
-  );
+
+  const tx = db.transaction(() => {
+    const consumed = db
+      .query(
+        "DELETE FROM auth_tokens WHERE token_hash = ? AND type = 'verify_email' AND expires_at > ?",
+      )
+      .run(tokenHash, now);
+    if (consumed.changes !== 1) {
+      throw HttpError.badRequest("Verification link is invalid or has expired.");
+    }
+    db.query("UPDATE users SET email_verified = 1, updated_at = ? WHERE id = ?").run(
+      now,
+      tokenRow.user_id,
+    );
+    db.query("DELETE FROM auth_tokens WHERE user_id = ? AND type = 'verify_email'").run(
+      tokenRow.user_id,
+    );
+  });
+  tx();
   auditLog("auth.email_verified", { userId: tokenRow.user_id });
 
   const row = getUserRowById(tokenRow.user_id);

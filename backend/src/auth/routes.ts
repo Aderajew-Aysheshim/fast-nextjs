@@ -58,16 +58,15 @@ const setSessionCookie = (res: Response, token: string, expiresAt: string): void
 
 export const authRouter = Router();
 
-authRouter.use(
-  createRateLimiter({
-    windowMs: authConfig.rateLimits.auth.windowMs,
-    limit: authConfig.rateLimits.auth.limit,
-    keyPrefix: "auth",
-  }),
-);
+const authLimiter = createRateLimiter({
+  windowMs: authConfig.rateLimits.auth.windowMs,
+  limit: authConfig.rateLimits.auth.limit,
+  keyPrefix: "auth",
+});
 
 authRouter.post(
   "/register",
+  authLimiter,
   validateBody(registerSchema),
   async (req: Request, res: Response) => {
     const result = await registerUser(req.body, getMeta(req));
@@ -79,6 +78,7 @@ authRouter.post(
 
 authRouter.post(
   "/login",
+  authLimiter,
   createRateLimiter({
     windowMs: authConfig.rateLimits.login.windowMs,
     limit: authConfig.rateLimits.login.limit,
@@ -184,6 +184,7 @@ authRouter.delete("/sessions/:sessionId", requireAuth, (req: Request, res: Respo
 
 authRouter.post(
   "/forgot-password",
+  authLimiter,
   createRateLimiter({
     windowMs: authConfig.rateLimits.passwordReset.windowMs,
     limit: authConfig.rateLimits.passwordReset.limit,
@@ -205,6 +206,7 @@ authRouter.post(
 
 authRouter.post(
   "/reset-password",
+  authLimiter,
   createRateLimiter({
     windowMs: authConfig.rateLimits.passwordReset.windowMs,
     limit: authConfig.rateLimits.passwordReset.limit,
@@ -222,7 +224,11 @@ authRouter.post(
   },
 );
 
-authRouter.post("/verify-email", validateBody(verifyEmailSchema), (req: Request, res: Response) => {
+authRouter.post(
+  "/verify-email",
+  authLimiter,
+  validateBody(verifyEmailSchema),
+  (req: Request, res: Response) => {
   verifyEmailWithToken(req.body.token);
   const body: ApiSuccess<MessageResponse> = {
     success: true,

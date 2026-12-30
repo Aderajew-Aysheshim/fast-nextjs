@@ -8,7 +8,7 @@ export default defineConfig({
   server: {
     port: 5173,
     fs: {
-      allow: ['..'],
+      allow: ['../shared'],
     },
     proxy: {
       '/api': {
@@ -28,6 +28,10 @@ export default defineConfig({
         changeOrigin: true,
       },
       '/openapi.json': {
+        target: apiProxyTarget,
+        changeOrigin: true,
+      },
+      '/api-docs': {
         target: apiProxyTarget,
         changeOrigin: true,
       },

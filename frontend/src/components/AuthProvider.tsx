@@ -24,23 +24,20 @@ export function AuthProvider({ children }: AuthProviderProps) {
     isLoading: sessionQuery.isLoading,
     login: async (input) => {
       const result = await authApi.login(input);
+      queryClient.clear();
       queryClient.setQueryData(authKeys.me, { user: result.user, session: result.session });
-      void queryClient.invalidateQueries({ queryKey: ["students"] });
       return result;
     },
     register: async (input) => {
       const result = await authApi.register(input);
+      queryClient.clear();
       queryClient.setQueryData(authKeys.me, { user: result.user, session: result.session });
-      void queryClient.invalidateQueries({ queryKey: ["students"] });
       return result;
     },
     logout: async () => {
-      try {
-        await authApi.logout();
-      } finally {
-        queryClient.setQueryData(authKeys.me, null);
-        void queryClient.invalidateQueries({ queryKey: ["students"] });
-      }
+      await authApi.logout().catch(() => undefined);
+      queryClient.clear();
+      queryClient.setQueryData(authKeys.me, null);
     },
     updateCurrentUser: (user: PublicUser) => {
       queryClient.setQueryData(

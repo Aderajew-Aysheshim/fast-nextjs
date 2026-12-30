@@ -32,7 +32,7 @@ export const corsOptions: CorsOptions = {
       callback(null, true);
       return;
     }
-    const normalized = origin.replace(/\/+$/, "");
+    const normalized = origin.replace(/\/+$/, "").toLowerCase();
     if (authConfig.trustedOrigins.includes(normalized)) {
       callback(null, origin);
       return;

@@ -44,6 +44,15 @@ function parseArgs(argv) {
   };
   const positional = [];
 
+  const takeValue = (arg) => {
+    const value = argv[++i];
+    if (value === undefined || value.startsWith("--")) {
+      console.error(`Error: missing value for ${arg}`);
+      process.exit(1);
+    }
+    return value;
+  };
+
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--help" || arg === "-h") {
@@ -53,15 +62,15 @@ function parseArgs(argv) {
     } else if (arg === "--no-install") {
       options.install = false;
     } else if (arg === "--frontend-pm") {
-      options.frontendPm = argv[++i];
+      options.frontendPm = takeValue(arg);
     } else if (arg.startsWith("--frontend-pm=")) {
       options.frontendPm = arg.slice("--frontend-pm=".length);
     } else if (arg === "--ref") {
-      options.ref = argv[++i];
+      options.ref = takeValue(arg);
     } else if (arg.startsWith("--ref=")) {
       options.ref = arg.slice("--ref=".length);
     } else if (arg === "--repo") {
-      options.repo = argv[++i];
+      options.repo = takeValue(arg);
     } else if (arg.startsWith("--repo=")) {
       options.repo = arg.slice("--repo=".length);
     } else if (arg.startsWith("-")) {
@@ -83,28 +92,34 @@ function toPackageName(name) {
   return slug || "fast-nextjs-app";
 }
 
+function resolveExecutable(command) {
+  if (process.platform !== "win32" || command !== "npm") return command;
+  const where = spawnSync("where", ["npm.cmd"], { encoding: "utf8" });
+  const found = where.status === 0
+    ? where.stdout.split(/\r?\n/).map((line) => line.trim()).find(Boolean)
+    : undefined;
+  return found || path.join(path.dirname(process.execPath), "npm.cmd");
+}
+
+function spawnCommand(command, args, options) {
+  const executable = resolveExecutable(command);
+  const useCmdShim =
+    process.platform === "win32" && executable.toLowerCase().endsWith(".cmd");
+  return useCmdShim
+    ? spawnSync("cmd.exe", ["/d", "/s", "/c", `"${executable}"`, ...args], {
+        ...options,
+        shell: false,
+      })
+    : spawnSync(executable, args, { ...options, shell: false });
+}
+
 function commandExists(command) {
-  const result = spawnSync(command, ["--version"], {
-    stdio: "ignore",
-    shell: process.platform === "win32",
-  });
+  const result = spawnCommand(command, ["--version"], { stdio: "ignore" });
   return !result.error && result.status === 0;
 }
 
-function quoteShellArg(arg) {
-  if (!/^[a-zA-Z0-9_./:=+@-]+$/.test(arg)) {
-    return `"${arg.replace(/"/g, '\\"')}"`;
-  }
-  return arg;
-}
-
 function run(command, args, cwd) {
-  const isWin = process.platform === "win32";
-  const result = spawnSync(command, isWin ? args.map(quoteShellArg) : args, {
-    cwd,
-    stdio: "inherit",
-    shell: isWin,
-  });
+  const result = spawnCommand(command, args, { cwd, stdio: "inherit" });
   if (result.error || result.status !== 0) {
     throw new Error(`Command failed: ${command} ${args.join(" ")}`);
   }
@@ -151,11 +166,7 @@ function main() {
     run("git", ["clone", "--depth", "1", "--branch", options.ref, "--single-branch", options.repo, targetDir]);
 
     fs.rmSync(path.join(targetDir, ".git"), { recursive: true, force: true, maxRetries: 3 });
-    spawnSync("git", ["init", "-b", "main"], {
-      cwd: targetDir,
-      stdio: "ignore",
-      shell: process.platform === "win32",
-    });
+    run("git", ["init", "-b", "main"], targetDir);
 
     const pkgPath = path.join(targetDir, "package.json");
     const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
@@ -186,18 +197,20 @@ function main() {
   }
 
   const relativeDir = path.relative(process.cwd(), targetDir) || targetDir;
+  const frontendInstall = options.frontendPm === "bun" ? "bun install" : "npm install";
+  const frontendDev = options.frontendPm === "bun" ? "bun run dev" : "npm run dev";
   console.log(`
 Success! Created ${projectName}.
 
 Next steps:
-  cd ${relativeDir}${options.install ? "" : "\n  cd backend && bun install && cd ../frontend && npm install && cd .."}
+  cd ${relativeDir}${options.install ? "" : `\n  cd backend && bun install && cd ../frontend && ${frontendInstall} && cd ..`}
 
-  # Start the backend and frontend together (requires Bun and npm):
+  # Start the backend and frontend together (requires Bun and ${options.frontendPm === "bun" ? "Bun" : "npm"}):
   bun run dev
 
   Or run them in two terminals:
     cd backend && bun run dev
-    cd frontend && npm run dev
+    cd frontend && ${frontendDev}
 
 Then open:
   Web app:       http://localhost:5173

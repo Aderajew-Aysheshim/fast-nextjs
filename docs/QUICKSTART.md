@@ -90,7 +90,7 @@ Visit **<http://localhost:5173>** and **<http://localhost:3000/docs>** (Swagger 
 4. Click **Upgrade to Pro**. With no Stripe keys set, a local simulation card appears showing the exact command with your email prefilled. Run that command in a separate terminal from your project root:
 
    ```bash
-   node scripts/simulate-stripe-event.mjs --email your-email@example.com
+   node scripts/simulate-stripe-event.mjs --email "your-email@example.com"
    ```
 
 5. Click **Refresh plan** on the page. Your plan badge switches to **PRO**:

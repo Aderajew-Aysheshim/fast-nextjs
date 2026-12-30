@@ -41,7 +41,7 @@ Full details: [docs/SECURITY_AND_AUTH.md](docs/SECURITY_AND_AUTH.md).
 
 - Running with `NODE_ENV=production`, `COOKIE_SECURE=true`, and HTTPS, setting exact `APP_URL` and `CORS_ORIGIN`, and configuring `TRUST_PROXY` to match the real reverse-proxy chain.
 - Setting `ADMIN_EMAILS` carefully and removing/restricting open registration for private apps.
-- Configuring `STRIPE_WEBHOOK_SECRET` for production webhooks and `RESEND_API_KEY` + a verified `EMAIL_FROM` for real email delivery (without an email provider, verification/reset links print to server logs).
+- Configuring `STRIPE_WEBHOOK_SECRET` for production webhooks and `RESEND_API_KEY` + a verified `EMAIL_FROM` for real email delivery (production fails closed with `503` when `RESEND_API_KEY` is unset; dev/test print links to server logs).
 - Persistent volume backups and not running multiple backend replicas against separate local SQLite files (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 - The bundled `students` module is an in-memory demonstration CRUD resource (reads are public, writes require auth). Replace or adapt its authorization rules for real business data.
 

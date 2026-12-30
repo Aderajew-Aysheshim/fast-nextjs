@@ -4,6 +4,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PublicUser } from "../../../../shared/types/index";
 import { adminApi, adminKeys, authApi, authKeys } from "../../features/auth/api";
+import { notesKeys } from "../../features/notes/api";
 import { formatDeviceLabel, getInitials } from "../../features/auth/utils";
 import { useAuth } from "../../features/auth/useAuth";
 import { ErrorBanner, LoadingState } from "../../components/Feedback";
@@ -19,17 +20,21 @@ function ProfileSection({ user }: { user: PublicUser }) {
   const [name, setName] = useState(user.name);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isBusy, setIsBusy] = useState(false);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
     setMessage(null);
+    setIsBusy(true);
     try {
       const res = await authApi.updateProfile({ name });
       updateCurrentUser(res.user);
       setMessage("Profile updated.");
     } catch (err) {
       setError(getErrorMessage(err));
+    } finally {
+      setIsBusy(false);
     }
   };
 
@@ -39,8 +44,8 @@ function ProfileSection({ user }: { user: PublicUser }) {
         <h2>Profile</h2>
         <p className="muted">Update your display name and account details.</p>
       </div>
-      {error && <div className="alert alert-error form-alert-gap"><span>{error}</span></div>}
-      {message && <div className="alert alert-success form-alert-gap"><span>{message}</span></div>}
+      {error && <div className="alert alert-error form-alert-gap" role="alert"><span>{error}</span></div>}
+      {message && <div className="alert alert-success form-alert-gap" role="status"><span>{message}</span></div>}
       <form className="student-form" onSubmit={(event) => void handleSubmit(event)}>
         <div className="form-grid">
           <div className="field">
@@ -49,6 +54,7 @@ function ProfileSection({ user }: { user: PublicUser }) {
               id="profile-name"
               type="text"
               value={name}
+              required
               minLength={2}
               maxLength={80}
               onChange={(e) => setName(e.target.value)}
@@ -60,8 +66,8 @@ function ProfileSection({ user }: { user: PublicUser }) {
           </div>
         </div>
         <div className="form-actions">
-          <button type="submit" className="btn btn-primary">
-            Save profile
+          <button type="submit" className="btn btn-primary" disabled={isBusy}>
+            {isBusy ? "Saving..." : "Save profile"}
           </button>
         </div>
       </form>
@@ -72,6 +78,7 @@ function ProfileSection({ user }: { user: PublicUser }) {
 function ChangePasswordSection() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
@@ -80,12 +87,17 @@ function ChangePasswordSection() {
     event.preventDefault();
     setError(null);
     setMessage(null);
+    if (newPassword !== confirmPassword) {
+      setError("New passwords do not match.");
+      return;
+    }
     setIsBusy(true);
     try {
       const res = await authApi.changePassword({ currentPassword, newPassword });
       setMessage(res.message);
       setCurrentPassword("");
       setNewPassword("");
+      setConfirmPassword("");
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -122,8 +134,22 @@ function ChangePasswordSection() {
               autoComplete="new-password"
               required
               minLength={10}
+              maxLength={128}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="confirm-new-password">Confirm new password</label>
+            <input
+              id="confirm-new-password"
+              type="password"
+              autoComplete="new-password"
+              required
+              minLength={10}
+              maxLength={128}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
             />
           </div>
         </div>
@@ -160,9 +186,10 @@ function SessionsSection() {
   const handleLogoutAll = async () => {
     try {
       await authApi.logoutAll();
-    } finally {
       await logout();
       await navigate({ to: "/login" });
+    } catch (err) {
+      setActionError(getErrorMessage(err));
     }
   };
 
@@ -178,7 +205,7 @@ function SessionsSection() {
         </button>
       </div>
 
-      {actionError && <div className="alert alert-error form-alert-gap"><span>{actionError}</span></div>}
+      {actionError && <div className="alert alert-error form-alert-gap" role="alert"><span>{actionError}</span></div>}
 
       {sessionsQuery.isLoading ? (
         <LoadingState label="Loading sessions..." />
@@ -203,6 +230,7 @@ function SessionsSection() {
                 type="button"
                 className="btn btn-sm btn-danger"
                 disabled={revokeMutation.isPending}
+                aria-label={`Revoke ${formatDeviceLabel(session.userAgent)} session`}
                 onClick={() => revokeMutation.mutate(session.id)}
               >
                 Revoke
@@ -228,6 +256,8 @@ function AdminSection({ currentUser }: { currentUser: PublicUser }) {
       adminApi.updateUser(userId, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: adminKeys.users });
+      void queryClient.invalidateQueries({ queryKey: authKeys.me });
+      void queryClient.invalidateQueries({ queryKey: notesKeys.all });
     },
     onError: (err) => setActionError(getErrorMessage(err)),
   });
@@ -317,6 +347,8 @@ export function AccountPage() {
   const { user, isLoading, logout } = useAuth();
   const navigate = useNavigate();
   const [verifyMsg, setVerifyMsg] = useState<string | null>(null);
+  const [verifyError, setVerifyError] = useState<string | null>(null);
+  const [isResending, setIsResending] = useState(false);
   const [devToken, setDevToken] = useState<string | null>(null);
 
   if (isLoading) {
@@ -347,9 +379,17 @@ export function AccountPage() {
   }
 
   const handleResendVerification = async () => {
-    const res = await authApi.resendVerification();
-    setVerifyMsg(res.message);
-    setDevToken(res.devVerificationToken ?? null);
+    setVerifyError(null);
+    setIsResending(true);
+    try {
+      const res = await authApi.resendVerification();
+      setVerifyMsg(res.message);
+      setDevToken(res.devVerificationToken ?? null);
+    } catch (err) {
+      setVerifyError(getErrorMessage(err));
+    } finally {
+      setIsResending(false);
+    }
   };
 
   return (
@@ -375,16 +415,22 @@ export function AccountPage() {
         </div>
 
         {!user.emailVerified && (
-          <div className="alert alert-success form-alert-gap">
+          <div className="alert alert-warn form-alert-gap" role="status">
             <div>
               <span>{verifyMsg ?? "Verify your email address to secure your account."}</span>
+              {verifyError && (
+                <div className="alert alert-error" role="alert" style={{ marginTop: 8 }}>
+                  {verifyError}
+                </div>
+              )}
               <div className="form-actions" style={{ marginTop: 8 }}>
                 <button
                   type="button"
                   className="btn btn-sm btn-secondary"
+                  disabled={isResending}
                   onClick={() => void handleResendVerification()}
                 >
-                  Send verification link
+                  {isResending ? "Sending..." : "Send verification link"}
                 </button>
                 {devToken && (
                   <Link to="/verify-email" search={{ token: devToken }} className="btn btn-sm btn-primary">

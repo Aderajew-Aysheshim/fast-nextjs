@@ -55,12 +55,12 @@ STRIPE_PRO_PRICE_ID=
 STRIPE_PRO_PRICE_LABEL=$19/month
 STRIPE_WEBHOOK_SECRET=
 
-# Resend transactional email (leave blank to log links to container logs — replace for real users)
-RESEND_API_KEY=
+# Resend transactional email (REQUIRED in production; blank in dev prints links to container logs)
+RESEND_API_KEY=re_...
 EMAIL_FROM="FastNextJS <noreply@yourdomain.com>"
 ```
 
-Also bind the published container ports to loopback so only your host reverse proxy can reach them. Edit `docker-compose.yml` ports (or use a `docker-compose.override.yml`):
+`docker-compose.yml` already binds the published container ports to loopback so only your host reverse proxy can reach them (override in `docker-compose.override.yml` only if you intentionally need another binding):
 
 ```yaml
 services:
@@ -74,7 +74,7 @@ services:
 
 Notes on `EMAIL_FROM` and `.env` for Compose:
 - Docker Compose loads `.env` from the repository root and substitutes `${EMAIL_FROM:-}` into container env. Double quotes around values in `.env` are stripped by Compose, so `EMAIL_FROM="FastNextJS <noreply@yourdomain.com>"` arrives cleanly as `FastNextJS <noreply@yourdomain.com>`.
-- `EMAIL_FROM` must be a verified sender address/domain in Resend. The default `FastNextJS <onboarding@resend.dev>` is only suitable for testing (Resend restricts `onboarding@resend.dev` delivery). If `RESEND_API_KEY` is left empty, emails are printed to container logs instead (`docker compose logs -f backend`).
+- `EMAIL_FROM` must be a verified sender address/domain in Resend. The default `FastNextJS <onboarding@resend.dev>` is only suitable for testing (Resend restricts `onboarding@resend.dev` delivery). In production, `RESEND_API_KEY` is **required**: if it is empty, verification and password-reset requests fail with HTTP `503` instead of leaking links to stdout. In development/test only, empty `RESEND_API_KEY` prints links to container logs (`docker compose logs -f backend`). Resend/network failures return HTTP `502`.
 
 ### 3. Build and start
 
@@ -125,14 +125,15 @@ server {
 
 Enable with `ln -s /etc/nginx/sites-available/app /etc/nginx/sites-enabled/app`, test with `nginx -t`, reload Nginx, and run `certbot --nginx -d app.example.com` for HTTPS.
 
-With `TRUST_PROXY: "1"` in `docker-compose.yml`, Express and rate limiters trust the single proxy hop's `X-Forwarded-For` so per-IP rate limits apply to real client IPs rather than the Docker bridge IP. Do not set `TRUST_PROXY` higher than the actual number of proxies in front of Express, otherwise clients can spoof rate-limit keys.
+With `TRUST_PROXY: "1"` in `docker-compose.yml`, Express and rate limiters trust the single proxy hop's `X-Forwarded-For` so per-IP rate limits apply to real client IPs rather than the Docker bridge IP. `getClientIp` requires at least `TRUST_PROXY + 1` comma-separated entries before trusting the forwarded IP; otherwise it falls back to the socket IP, so short/spoofed headers cannot bypass rate limits. Do not set `TRUST_PROXY` higher than the actual number of proxies in front of Express, otherwise clients can spoof rate-limit keys.
 
 ### 5. Stripe webhooks in production
 
 - Endpoint URL in Stripe Dashboard: `https://app.example.com/api/billing/webhook` (or directly `https://api.yourdomain.com/api/billing/webhook` if API is on its own subdomain).
 - Events to subscribe: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`.
 - Set `STRIPE_WEBHOOK_SECRET=whsec_...` and restart the backend container (`docker compose up -d backend`).
-- Production never falls back to the local simulator secret. If `STRIPE_WEBHOOK_SECRET` is empty in production, webhook verification rejects requests with `400`.
+- Production never falls back to the local simulator secret. If `STRIPE_WEBHOOK_SECRET` is empty in production, webhook verification rejects requests with `400`. Outside production, set `ALLOW_DEV_WEBHOOK_SECRET=false` (or set `STRIPE_SECRET_KEY`) to disable the local simulator secret explicitly.
+- Webhook events are deduplicated in `stripe_events` and applied in timestamp order using `stripe_event_ts`: replayed/stale events are ignored, and `checkout.session.completed` only upgrades `mode="subscription"` events with `payment_status` of `paid` or `no_payment_required`.
 - Do not put a body-rewriting proxy or cache in front of `/api/billing/webhook`: Stripe HMAC requires the **exact raw request bytes**, which Express receives via `express.raw`.
 
 ---
@@ -145,14 +146,15 @@ With `TRUST_PROXY: "1"` in `docker-compose.yml`, Express and rate limiters trust
 | --- | --- | --- |
 | Users, roles, plans, password hashes, `stripe_customer_id` | SQLite (`users` table) | Persistent |
 | Sessions (hashed tokens) and single-use auth tokens | SQLite (`sessions`, `auth_tokens`) | Persistent; expired rows cleaned hourly |
-| Billing customer IDs and plan state | SQLite (`users` columns `plan`, `stripe_customer_id`) | Persistent |
+| Billing customer IDs and plan state | SQLite (`users` columns `plan`, `stripe_customer_id`, `stripe_subscription_id`, `stripe_event_ts`) | Persistent |
+| Processed Stripe webhook IDs (dedupe) | SQLite (`stripe_events` table) | Persistent |
 | Notes (Pro Notes module) | SQLite (`notes` table) | Persistent |
 | Demo `students` module | Process memory | **Resets on restart** (demo data only) |
-| Rate-limit counters | Process memory | Resets on restart; per-instance |
+| Rate-limit counters and email cooldowns | Process memory | Resets on restart; per-instance |
 
 ### Migrations
 
-`migrateDbSchema()` runs automatically when the database is opened at startup. It uses `CREATE TABLE IF NOT EXISTS` and `ALTER TABLE ... ADD COLUMN` via a column-existence check (`ensureColumn`), so restarting against an existing database is safe and idempotent. Feature modules (like `notes`) create their tables lazily on first query.
+`migrateDbSchema()` runs automatically when the database is opened at startup. It uses `CREATE TABLE IF NOT EXISTS` and `ALTER TABLE ... ADD COLUMN` via a column-existence check (`ensureColumn`), so restarting against an existing database is safe and idempotent. Schema for `notes` (with `idx_notes_user_id`), `stripe_events`, and billing columns is created here before feature modules run.
 
 Before deploying schema changes to a live volume, take a backup.
 
@@ -197,15 +199,15 @@ Then copy the backup file out of the volume to off-server storage (S3, Backblaze
 | `COOKIE_SECURE` | `true` | Marks session cookies `Secure` (HTTPS only), enables `__Host-fn_session` cookie name and HSTS |
 | `TRUST_PROXY` | `1` (or exact hop count) | Real client IPs in rate limiting behind Nginx/Caddy |
 | `APP_URL` | `https://app.example.com` | Correct email verification/reset links and Stripe Checkout return URLs |
-| `CORS_ORIGIN` | `https://app.example.com` | Exact allowed origin for CORS and CSRF Origin check (never `*`) |
+| `CORS_ORIGIN` | `https://app.example.com` | **Required in production.** Exact allowed origin for CORS and CSRF Origin check (never `*`); production does not allow localhost defaults |
 | `DATABASE_PATH` | `/app/data/fastnextjs.sqlite` (container default) | Persists SQLite on the mounted volume |
 | `ADMIN_EMAILS` | Your admin email(s) | Grants `admin` role on registration |
 | `SEED_DEMO_ADMIN` | unset (ignored in production) | Demo admin only exists outside production |
-| `RESEND_API_KEY` / `EMAIL_FROM` | Resend key + verified domain sender | Delivers real verification/reset emails |
+| `RESEND_API_KEY` / `EMAIL_FROM` | Resend key + verified domain sender | **Required in production**; without the key, auth email requests return `503` instead of printing links |
 | `ENABLE_DOCS` | `false` (optional) | Disable public Swagger UI if you do not want public API docs |
 | `STRIPE_SECRET_KEY` / `STRIPE_PRO_PRICE_ID` / `STRIPE_WEBHOOK_SECRET` | Live Stripe values | Enable real Checkout + webhooks |
 
-Note on cookie name and Swagger: when `COOKIE_SECURE=true` and `SESSION_COOKIE_NAME` is unset, the cookie name becomes `__Host-fn_session` (the browser treats it identically; the OpenAPI `cookieAuth` metadata label mentions `fn_session` for simplicity). You can also set `SESSION_COOKIE_NAME=fn_session` explicitly if you prefer.
+Note on cookie name and Swagger: when `COOKIE_SECURE=true` and `SESSION_COOKIE_NAME` is unset, the cookie name becomes `__Host-fn_session`; OpenAPI `cookieAuth` uses `authConfig.cookieName` so Swagger stays in sync. You can also set `SESSION_COOKIE_NAME=fn_session` explicitly if you prefer.
 
 ---
 

@@ -1,9 +1,12 @@
 import { QueryClient } from "@tanstack/react-query";
+import { ApiError } from "./api";
 
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: 1,
+      retry: (failureCount, error) =>
+        failureCount < 1 &&
+        !(error instanceof ApiError && error.status >= 400 && error.status < 500),
       refetchOnWindowFocus: false,
       staleTime: 10_000,
     },

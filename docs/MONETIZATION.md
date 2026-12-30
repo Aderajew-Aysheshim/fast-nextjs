@@ -17,7 +17,7 @@ This starter is MIT-licensed and built so you can make money from what you build
 
 | Piece | File |
 | --- | --- |
-| Plan field on users (`free` / `pro`) and `stripe_customer_id` | `backend/src/auth/db.ts` (migrated automatically) |
+| Plan field on users (`free` / `pro`), `stripe_customer_id`, `stripe_subscription_id`, `stripe_event_ts`, and `stripe_events` dedupe table | `backend/src/auth/db.ts` (migrated automatically) |
 | Plan guard (`requirePlan("pro")` — admins bypass for testing) | `backend/src/auth/middleware.ts` |
 | Stripe HTTP client (Checkout sessions, Billing Portal sessions — uses `fetch`, no heavy SDK needed) | `backend/src/modules/billing/stripe.ts` |
 | Webhook HMAC-SHA256 verification (raw body + 300s timestamp check + `timingSafeEqual`) | `backend/src/modules/billing/stripe.ts` |
@@ -38,12 +38,13 @@ Plan updates per event type:
 
 | Stripe event | Action on user |
 | --- | --- |
-| `checkout.session.completed` | `plan = "pro"`, saves `stripe_customer_id` |
+| `checkout.session.completed` | Only `mode="subscription"` and `payment_status` in `{ "paid", "no_payment_required" }` -> `plan = "pro"`, saves `stripe_customer_id` and `stripe_subscription_id`; other checkouts are ignored |
 | `customer.subscription.created` / `customer.subscription.updated` | `status` in `{ "active", "trialing" }` -> `pro`; any other status (`canceled`, `unpaid`, `past_due` once Stripe moves status, etc.) -> `free` |
-| `customer.subscription.deleted` | `plan = "free"` (keeps `stripe_customer_id` so future checkout reuses the same Stripe Customer) |
+| `customer.subscription.deleted` | `plan = "free"` when the event is not stale and matches the current `stripe_subscription_id` (keeps `stripe_customer_id` so future checkout reuses the same Stripe Customer) |
 | `invoice.payment_failed` | Writes audit log `billing.invoice_payment_failed`; keeps current plan during Stripe's grace/dunning window until `customer.subscription.updated` reports a non-active status |
 
 Notes on behavior:
+- Event IDs are recorded in `stripe_events` (`INSERT OR IGNORE`) for durable deduplication, and events are applied only when newer than `users.stripe_event_ts` so delayed/replayed events cannot downgrade a current subscriber. Customer-ID collisions are logged (`billing.customer_conflict`) and refused rather than overwriting another user's billing record.
 - Downgrading does **not** wipe user data (e.g., Notes stay in SQLite, but free-tier creation and Pro export are blocked until back within plan).
 - Every plan change writes a privacy-preserving JSON audit log (`billing.plan_changed`, `via: "stripe_webhook"`).
 

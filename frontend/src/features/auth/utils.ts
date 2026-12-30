@@ -13,11 +13,11 @@ export const formatDeviceLabel = (userAgent?: string): string => {
   else if (userAgent.includes("Safari/")) browser = "Safari";
 
   let os = "";
-  if (userAgent.includes("Windows")) os = "Windows";
+  if (userAgent.includes("Android")) os = "Android";
+  else if (userAgent.includes("iPhone") || userAgent.includes("iPad")) os = "iOS";
+  else if (userAgent.includes("Windows")) os = "Windows";
   else if (userAgent.includes("Mac OS X")) os = "macOS";
   else if (userAgent.includes("Linux")) os = "Linux";
-  else if (userAgent.includes("Android")) os = "Android";
-  else if (userAgent.includes("iPhone")) os = "iOS";
 
   return os ? `${browser} on ${os}` : browser;
 };

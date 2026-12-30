@@ -1,3 +1,4 @@
+import { HttpError } from "../utils/http-error";
 import { authConfig } from "./config";
 
 export interface EmailMessage {
@@ -9,6 +10,9 @@ export interface EmailMessage {
 
 export const sendEmail = async (message: EmailMessage): Promise<void> => {
   if (!authConfig.resendApiKey) {
+    if (authConfig.isProduction) {
+      throw new HttpError(503, "Email delivery is not configured. Set RESEND_API_KEY.");
+    }
     if (!authConfig.isTest) {
       console.log(
         `[mail:dev] To: ${message.to} | Subject: ${message.subject}\n${message.text}\n`,
@@ -36,9 +40,12 @@ export const sendEmail = async (message: EmailMessage): Promise<void> => {
 
     if (!response.ok) {
       console.error(`[mail] Provider returned status ${response.status}; email not delivered.`);
+      throw new HttpError(502, "Email delivery failed. Please try again later.");
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
     console.error("[mail] Email delivery failed due to a network error.");
+    throw new HttpError(502, "Email delivery failed. Please try again later.");
   }
 };
 

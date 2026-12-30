@@ -13,6 +13,8 @@ export interface UserRow {
   plan: string;
   email_verified: number;
   stripe_customer_id: string | null;
+  stripe_subscription_id?: string | null;
+  stripe_event_ts?: number;
   created_at: string;
   updated_at: string;
 }
@@ -85,9 +87,28 @@ export const migrateDbSchema = (db: Database): void => {
     );
 
     CREATE INDEX IF NOT EXISTS idx_auth_tokens_user_type ON auth_tokens(user_id, type);
+
+    CREATE TABLE IF NOT EXISTS notes (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      content TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_notes_user_id ON notes(user_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS stripe_events (
+      id TEXT PRIMARY KEY,
+      type TEXT NOT NULL,
+      processed_at TEXT NOT NULL
+    );
   `);
 
   ensureColumn(db, "users", "stripe_customer_id", "TEXT");
+  ensureColumn(db, "users", "stripe_subscription_id", "TEXT");
+  ensureColumn(db, "users", "stripe_event_ts", "INTEGER NOT NULL DEFAULT 0");
   db.run(
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_stripe_customer ON users(stripe_customer_id) WHERE stripe_customer_id IS NOT NULL",
   );

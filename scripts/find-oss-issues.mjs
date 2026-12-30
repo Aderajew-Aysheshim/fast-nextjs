@@ -67,9 +67,10 @@ function parseArgs(argv) {
   if (!Number.isInteger(opts.limit) || opts.limit < 1 || opts.limit > 30) {
     throw new Error("--limit must be an integer between 1 and 30");
   }
+  if (opts.sort === "relevance" || opts.sort === "best-match") opts.sort = "";
   const validSorts = ["", "created", "updated", "comments"];
   if (!validSorts.includes(opts.sort)) {
-    throw new Error(`--sort must be one of: ${validSorts.filter(Boolean).join(", ")} (omit for best match)`);
+    throw new Error(`--sort must be one of: ${validSorts.filter(Boolean).join(", ")}, relevance (default)`);
   }
   return opts;
 }

@@ -6,6 +6,7 @@ import { getBillingConfig } from "./config";
 export interface StripeEvent {
   id: string;
   type: string;
+  created?: number;
   data: {
     object: Record<string, unknown>;
   };
@@ -106,19 +107,27 @@ const stripeApiRequest = async (
   }
 
   const body = new URLSearchParams(params);
-  const response = await fetch(`https://api.stripe.com${path}`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${secretKey}`,
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: body.toString(),
-    signal: AbortSignal.timeout(15_000),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`https://api.stripe.com${path}`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${secretKey}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: body.toString(),
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch {
+    throw new HttpError(502, "Stripe request failed: could not reach Stripe.");
+  }
 
-  const json = (await response.json()) as {
-    error?: { message?: string };
-  } & Record<string, unknown>;
+  let json: { error?: { message?: string } } & Record<string, unknown>;
+  try {
+    json = (await response.json()) as typeof json;
+  } catch {
+    throw new HttpError(502, `Stripe request failed: invalid response (${response.status}).`);
+  }
 
   if (!response.ok) {
     const message = json.error?.message ?? `Stripe API error (${response.status})`;

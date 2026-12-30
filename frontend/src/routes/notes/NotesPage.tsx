@@ -141,7 +141,7 @@ export function NotesPage() {
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 0);
     } catch (error) {
       setActionError(getErrorMessage(error));
     } finally {
@@ -175,9 +175,11 @@ export function NotesPage() {
               Create free account
             </Link>
           </div>
-          <p className="muted small-text" style={{ marginTop: 12 }}>
-            Tip: demo admin <code>admin@fastnextjs.dev</code> / <code>Admin12345!</code> (local only)
-          </p>
+          {import.meta.env.DEV && (
+            <p className="muted small-text" style={{ marginTop: 12 }}>
+              Tip: demo admin <code>admin@fastnextjs.dev</code> / <code>Admin12345!</code> (local only)
+            </p>
+          )}
         </section>
       </div>
     );
@@ -190,8 +192,8 @@ export function NotesPage() {
   const isPro = usage ? usage.canExport : user.plan === "pro" || user.role === "admin";
   const limit = usage?.limit ?? null;
   const used = usage?.used ?? 0;
-  const usedPct = limit && limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 15;
-  const upgradeCommand = `node scripts/simulate-stripe-event.mjs --email ${user.email}`;
+  const usedPct = limit && limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 100;
+  const upgradeCommand = 'node scripts/simulate-stripe-event.mjs --email "<your-email>"';
 
   return (
     <div className="page-stack">
@@ -215,8 +217,28 @@ export function NotesPage() {
       {search.checkout === "canceled" && (
         <div className="alert">Checkout was canceled — you can upgrade anytime below.</div>
       )}
-      {actionError && <div className="alert alert-error">{actionError}</div>}
-      {upgradeMessage && !showLocalUpgrade && <div className="alert">{upgradeMessage}</div>}
+      {actionError && (
+        <div className="alert alert-error" role="alert">
+          {actionError}
+        </div>
+      )}
+      {notesQuery.isError && (
+        <div className="alert alert-error" role="alert">
+          <span>Could not load your notes: {getErrorMessage(notesQuery.error)}</span>{" "}
+          <button
+            type="button"
+            className="btn btn-sm btn-secondary"
+            onClick={() => void notesQuery.refetch()}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+      {upgradeMessage && !showLocalUpgrade && (
+        <div className="alert" role="status">
+          {upgradeMessage}
+        </div>
+      )}
 
       <section className="card form-card">
         <div className="list-header">
@@ -278,7 +300,14 @@ export function NotesPage() {
             </span>
             <span>{limit === null ? "Unlimited" : `${usedPct}%`}</span>
           </div>
-          <div className="usage-track">
+          <div
+            className="usage-track"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={limit ?? used}
+            aria-valuenow={used}
+            aria-valuetext={limit === null ? `${used} notes, unlimited on Pro` : `${used} of ${limit} free notes`}
+          >
             <div className="usage-fill" style={{ width: `${usedPct}%` }} />
           </div>
           <p className="muted small-text">
@@ -313,7 +342,7 @@ export function NotesPage() {
               placeholder="e.g. Ship onboarding emails"
               maxLength={120}
               required
-              disabled={createMutation.isPending || Boolean(usage && !usage.canCreate)}
+              disabled={createMutation.isPending || !usage || !usage.canCreate}
             />
           </div>
           <div className="field">
@@ -325,14 +354,14 @@ export function NotesPage() {
               onChange={(e) => setContent(e.target.value)}
               placeholder="Write your note here..."
               maxLength={10_000}
-              disabled={createMutation.isPending || Boolean(usage && !usage.canCreate)}
+              disabled={createMutation.isPending || !usage || !usage.canCreate}
             />
           </div>
           <div className="form-actions">
             <button
               type="submit"
               className="btn btn-primary"
-              disabled={createMutation.isPending || !title.trim() || Boolean(usage && !usage.canCreate)}
+              disabled={createMutation.isPending || !title.trim() || !usage || !usage.canCreate}
             >
               {createMutation.isPending ? "Saving..." : "Add note"}
             </button>
@@ -369,6 +398,7 @@ export function NotesPage() {
                   <button
                     type="button"
                     className="btn btn-sm btn-danger"
+                    aria-label={`Delete note ${note.title}`}
                     onClick={() => {
                       setActionError(null);
                       deleteMutation.mutate(note.id, {
