@@ -118,6 +118,14 @@ Open:
 | `http://localhost:5173/account` | Profile, password change, active sessions |
 | `http://localhost:5173/admin` | Admin user management (requires `admin` role) |
 | `http://localhost:3000/docs` | Interactive Swagger UI (OpenAPI) |
+
+### Local demo account (development only)
+
+- Email: `admin@fastnextjs.dev`
+- Password: `Admin12345!`
+
+The demo admin is seeded only outside production. In production, set `ADMIN_EMAILS` and register with that email.
+
 | `http://localhost:3000/health` | Health check JSON |
 
 ### Option C — Docker Compose
