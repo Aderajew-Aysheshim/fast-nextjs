@@ -27,7 +27,7 @@
 | ✅ Code Review | PR-based | PR template/checklist + CI gates before merge |
 | ✅ Security | Hardened | Argon2id auth, HttpOnly sessions, CSRF, rate limits, RBAC, webhook verification |
 | ✅ Tests | Passing | Backend tests + typecheck/lint/build/docs/scaffold checks |
-| ✅ Deploy | Ready | Docker Compose + Nginx + persistent SQLite volume |
+| ✅ Deploy | Ready | Docker Compose + Nginx + persistent SQLite volume + Render blueprint |
 
 ---
 
@@ -50,6 +50,18 @@
 - **OpenAPI 3 + Swagger UI** at `/docs` (and `/openapi.json`, `/docs-assets/*`) with cookie and Bearer auth.
 - **Frontend**: React 19, Vite, TanStack Router (type-safe routes, search params), TanStack Query, Auth context, protected account/security pages, admin panel, Pro Notes page, responsive dark-mode-ready UI.
 - **Docker + CI**: Non-root Bun container with healthcheck and persistent volume, Nginx SPA container with reverse proxy and security headers, GitHub Actions CI running backend tests/typecheck and frontend lint/build on every push and PR.
+
+---
+
+## Deploy (free)
+
+**Name:** `fast-nextjs` (Render)  
+**One-click:** https://render.com/deploy?repo=https://github.com/Aderajew-Aysheshim/fast-nextjs
+
+- Uses root `Dockerfile` (builds frontend + serves via Bun backend).
+- `render.yaml` is preconfigured (`healthCheckPath: /health`, `COOKIE_SECURE=true`, `TRUST_PROXY=1`).
+- After deploy, set `APP_URL` and `CORS_ORIGIN` to your Render URL (e.g. `https://fast-nextjs.onrender.com`).
+- Free tier note: SQLite data resets on redeploy/spin-down; use a paid disk for persistence.
 
 ---
 

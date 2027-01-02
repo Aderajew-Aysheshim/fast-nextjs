@@ -1,6 +1,11 @@
 import express from "express";
 import cors from "cors";
+import fs from "node:fs";
+import path from "node:path";
 import type { ApiSuccess, HealthStatus } from "../../shared/types/index";
+
+const FRONTEND_DIST = path.resolve(process.cwd(), "../frontend/dist");
+const FRONTEND_INDEX = path.join(FRONTEND_DIST, "index.html");
 import { authConfig } from "./auth/config";
 import { attachAuth, csrfProtection } from "./auth/middleware";
 import { adminRouter, authRouter } from "./auth/routes";
@@ -93,6 +98,18 @@ app.use("/api/admin", adminRouter);
 app.use("/api/billing", billingRouter);
 app.use("/api/notes", notesRouter);
 app.use("/api/students", studentsRoutes);
+
+const serveFrontend =
+  process.env.SERVE_FRONTEND === "true" ||
+  (process.env.SERVE_FRONTEND !== "false" && fs.existsSync(FRONTEND_INDEX));
+
+if (serveFrontend) {
+  app.use(express.static(FRONTEND_DIST, { index: false, maxAge: "1h" }));
+  app.get(/^\/(?!api(?:\/|$)|health(?:\/|$)|docs(?:\/|$)|openapi\.json$|docs-assets(?:\/|$)).*/, (_req, res, next) => {
+    if (!fs.existsSync(FRONTEND_INDEX)) return next();
+    res.sendFile(FRONTEND_INDEX);
+  });
+}
 
 app.use(notFoundHandler);
 app.use(errorHandler);
