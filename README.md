@@ -18,6 +18,19 @@
 
 ---
 
+## Project Snapshot
+
+| Area | Status | Details |
+| --- | --- | --- |
+| ✅ Code | Ready | Full-stack TypeScript monorepo (`backend/`, `frontend/`, `shared/`) |
+| ✅ Commits | Active | Conventional commits + clean history on `main` |
+| ✅ Code Review | PR-based | PR template/checklist + CI gates before merge |
+| ✅ Security | Hardened | Argon2id auth, HttpOnly sessions, CSRF, rate limits, RBAC, webhook verification |
+| ✅ Tests | Passing | Backend tests + typecheck/lint/build/docs/scaffold checks |
+| ✅ Deploy | Ready | Docker Compose + Nginx + persistent SQLite volume |
+
+---
+
 ## Features
 
 - **One-command scaffolder (`create-fast-nextjs`)**: clones the template, resets git history, names `package.json`, creates `backend/.env` from `.env.example`, and **installs dependencies automatically**.
