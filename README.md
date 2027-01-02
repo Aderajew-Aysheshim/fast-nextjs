@@ -14,6 +14,8 @@
 
 > Clone-and-ship SaaS foundation: end-to-end shared types, real session authentication, security hardening, a working subscription/plan system, an example paid feature (Pro Notes), and a one-command installer.
 
+<!-- polish -->
+
 ---
 
 ## Features
